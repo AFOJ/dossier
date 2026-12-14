@@ -79,6 +79,7 @@ describe("useCreateResumeForm", () => {
       {
         type: "experience",
         title: "",
+        date_format: "default",
         companies: [{ company_name: "", start_date: "", end_date: undefined, roles: [] }],
       },
     ])

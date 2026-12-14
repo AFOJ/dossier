@@ -1,6 +1,6 @@
 import { ProjectsEditor } from "./ProjectsSectionFields"
 import { memo, useId } from "react"
-import { Textarea } from "@/components/ui"
+import { Select, Textarea, Tooltip } from "@/components/ui"
 import { Field } from "@/components/ui"
 import type { ResumeSectionData } from "@/db/schemas"
 import { ExperienceSectionFields } from "@/pages/resumes/create/components/experience"
@@ -14,6 +14,9 @@ import {
   type ResumeFormData,
 } from "@/pages/resumes/create/hooks/useCreateResumeForm"
 import type { UseFormClearErrors } from "react-hook-form"
+import { useSettings } from "@/hooks/useSettings"
+import { DateFormatContext } from "./DateFormatContext"
+import { getSectionDates, resolveSectionDateFormat } from "@/lib/documentDates"
 
 type SectionFieldsProps = {
   section: ResumeSectionData
@@ -30,6 +33,9 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
   } = useResumeFieldContext()
 
   const sectionErrors = getSectionErrors(errors, index)
+  const { settings } = useSettings()
+  const defaultFormat = settings.documents.resumeDateFormat
+  const effectiveFormat = resolveSectionDateFormat(section, defaultFormat)
 
   const textInputId = useId()
 
@@ -54,12 +60,26 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
     }
     case "education":
       return (
-        <InstitutionsEditor
-          sectionIndex={index}
-          institutions={section.institutions}
-          onChange={(institutions) => onChange({ ...section, type: "education", institutions })}
-          clearErrors={clearErrors}
-        />
+        <DateFormatContext.Provider value={effectiveFormat}>
+          <DateFormatControl
+            value={section.date_format ?? effectiveFormat}
+            defaultFormat={defaultFormat}
+            onChange={(date_format) => onChange({ ...section, date_format })}
+          />
+          <InstitutionsEditor
+            sectionIndex={index}
+            institutions={section.institutions}
+            onChange={(institutions) =>
+              onChange({
+                ...section,
+                date_format: section.date_format ?? effectiveFormat,
+                institutions,
+              })
+            }
+            clearErrors={clearErrors}
+          />
+          <LegacyYearDateNote section={section} format={effectiveFormat} />
+        </DateFormatContext.Provider>
       )
     case "skills":
       return (
@@ -72,32 +92,128 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
       )
     case "experience":
       return (
-        <ExperienceSectionFields
-          sectionIndex={index}
-          companies={section.companies}
-          onChange={(companies) => onChange({ ...section, type: "experience", companies })}
-          clearErrors={clearErrors}
-        />
+        <DateFormatContext.Provider value={effectiveFormat}>
+          <DateFormatControl
+            value={section.date_format ?? effectiveFormat}
+            defaultFormat={defaultFormat}
+            onChange={(date_format) => onChange({ ...section, date_format })}
+          />
+          <ExperienceSectionFields
+            sectionIndex={index}
+            companies={section.companies}
+            onChange={(companies) =>
+              onChange({
+                ...section,
+                date_format: section.date_format ?? effectiveFormat,
+                companies,
+              })
+            }
+            clearErrors={clearErrors}
+          />
+          <LegacyYearDateNote section={section} format={effectiveFormat} />
+        </DateFormatContext.Provider>
       )
     case "projects":
       return (
-        <ProjectsEditor
-          sectionIndex={index}
-          projects={section.projects}
-          onChange={(projects) => onChange({ ...section, projects })}
-          clearErrors={clearErrors}
-        />
+        <DateFormatContext.Provider value={effectiveFormat}>
+          <DateFormatControl
+            value={section.date_format ?? effectiveFormat}
+            defaultFormat={defaultFormat}
+            onChange={(date_format) => onChange({ ...section, date_format })}
+          />
+          <ProjectsEditor
+            sectionIndex={index}
+            projects={section.projects}
+            onChange={(projects) =>
+              onChange({
+                ...section,
+                date_format: section.date_format ?? effectiveFormat,
+                projects,
+              })
+            }
+            clearErrors={clearErrors}
+          />
+          <LegacyYearDateNote section={section} format={effectiveFormat} />
+        </DateFormatContext.Provider>
       )
     case "list":
       return (
-        <ListItemsEditor
-          sectionIndex={index}
-          items={section.items}
-          onChange={(items) => onChange({ ...section, type: "list", items })}
-          clearErrors={clearErrors}
-        />
+        <DateFormatContext.Provider value={effectiveFormat}>
+          <DateFormatControl
+            value={section.date_format ?? effectiveFormat}
+            defaultFormat={defaultFormat}
+            onChange={(date_format) => onChange({ ...section, date_format })}
+          />
+          <ListItemsEditor
+            sectionIndex={index}
+            items={section.items}
+            onChange={(items) =>
+              onChange({ ...section, date_format: section.date_format ?? effectiveFormat, items })
+            }
+            clearErrors={clearErrors}
+          />
+          <LegacyYearDateNote section={section} format={effectiveFormat} />
+        </DateFormatContext.Provider>
       )
   }
+}
+
+function LegacyYearDateNote({
+  section,
+  format,
+}: {
+  section: ResumeSectionData
+  format: "short" | "long" | "year"
+}) {
+  if (format === "year") return null
+  const hasYear = getSectionDates(section).some((value) => /^\d{4}$/.test(value?.trim() ?? ""))
+  if (!hasYear) return null
+  return (
+    <p className="text-xs text-amber-700">
+      Some saved dates contain only a year. January is assumed; choose a month where needed.
+    </p>
+  )
+}
+
+function DateFormatControl({
+  value,
+  defaultFormat,
+  onChange,
+}: {
+  value?: "short" | "long" | "year" | "default"
+  defaultFormat: "short" | "long" | "year"
+  onChange: (value: "short" | "long" | "year" | "default") => void
+}) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <p className="text-sm font-medium">Show dates as</p>
+        <Tooltip content="You can use a different format for this section.">
+          <button
+            type="button"
+            aria-label="Date format information"
+            className="rounded-full px-1 text-xs text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-gray-600 data-popup-open:bg-gray-100"
+          >
+            ⓘ
+          </button>
+        </Tooltip>
+      </div>
+      <Select
+        aria-label="Show dates as"
+        value={value ?? "default"}
+        onValueChange={onChange}
+        options={[
+          {
+            value: "default",
+            label: `Document default (${defaultFormat === "year" ? "YYYY" : defaultFormat === "short" ? "Mon YYYY" : "Month YYYY"})`,
+          },
+          { value: "long", label: "Month YYYY" },
+          { value: "short", label: "Mon YYYY" },
+          { value: "year", label: "YYYY" },
+        ]}
+      />
+    </div>
+  )
 }
 
 export const SectionFields = memo(SectionFieldsImpl)

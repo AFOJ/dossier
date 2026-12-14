@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { createMemoryRouter, Link, RouterProvider } from "react-router-dom"
@@ -7,6 +7,28 @@ import { downloadJson } from "@/lib/download"
 import { ResumeConflictError, updateResume } from "@/db/resume"
 import type { Profile, Resume } from "@/db/db"
 import { ModalProvider } from "@/components/modal"
+
+vi.mock("@/pages/resumes/create/components/MonthInput", () => ({
+  MonthInput: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label: string
+    value?: string
+    onChange: (value: string) => void
+    disabled?: boolean
+  }) => (
+    <input
+      type="month"
+      aria-label={label}
+      value={value ?? ""}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}))
 
 vi.mock("@/lib/download", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/download")>()),
@@ -254,7 +276,7 @@ describe("EditResumePage submit bar", () => {
   })
 })
 
-it("reopens a current project and saves an end-only flexible date", async () => {
+it("reopens a current project and saves an end-only month", async () => {
   vi.clearAllMocks()
   vi.mocked(updateResume).mockResolvedValueOnce(undefined)
   const user = userEvent.setup()
@@ -271,7 +293,7 @@ it("reopens a current project and saves an end-only flexible date", async () => 
   expect(current).toBeChecked()
   expect(screen.queryByLabelText("End date")).not.toBeInTheDocument()
   await user.click(current)
-  await user.type(screen.getByLabelText("End date"), "Autumn 2025")
+  fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2025-09" } })
   await user.click(screen.getByRole("button", { name: /Save changes/ }))
   await screen.findByText("Resumes list", {}, READY)
   expect(updateResume).toHaveBeenCalledWith(
@@ -280,8 +302,9 @@ it("reopens a current project and saves an end-only flexible date", async () => 
       sections: [
         {
           type: "projects",
+          date_format: "long",
           title: "Projects",
-          projects: [{ name: "Dashboard", end_date: "Autumn 2025", technologies: [], bullets: [] }],
+          projects: [{ name: "Dashboard", end_date: "2025-09", technologies: [], bullets: [] }],
         },
       ],
     }),

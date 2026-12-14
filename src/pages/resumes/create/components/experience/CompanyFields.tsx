@@ -1,4 +1,5 @@
 import { Field, Input } from "@/components/ui"
+import { MonthInput } from "../MonthInput"
 import { EndDateField } from "@/pages/resumes/create/components/experience/EndDateField"
 import type { ExperienceCompany } from "@/db/types"
 
@@ -64,12 +65,12 @@ export function CompanyFields(props: Readonly<CompanyFieldsProps>) {
           required
           error={companyErrors?.start_date?.message}
         >
-          <Input
+          <MonthInput
             id={`section-${sectionIndex}-company-${companyIndex}-start`}
-            type="month"
-            aria-invalid={companyErrors?.start_date ? true : undefined}
+            label="Start date"
+            error={companyErrors?.start_date?.message}
             value={company.start_date}
-            onChange={(event) => update({ start_date: event.target.value })}
+            onChange={(value) => update({ start_date: value })}
           />
         </Field>
 

@@ -1,4 +1,5 @@
 import { Field, Input } from "@/components/ui"
+import { MonthInput } from "../MonthInput"
 import { EndDateField } from "@/pages/resumes/create/components/experience/EndDateField"
 import type { ExperienceCompanyRole } from "@/db/types"
 
@@ -77,14 +78,14 @@ export function RoleFields(props: Readonly<RoleFieldsProps>) {
           inputId={`section-${sectionIndex}-company-${companyIndex}-role-${roleIndex}-start`}
           error={roleErrors?.start_date?.message}
         >
-          <Input
+          <MonthInput
             id={`section-${sectionIndex}-company-${companyIndex}-role-${roleIndex}-start`}
-            type="month"
-            aria-invalid={roleErrors?.start_date ? true : undefined}
+            label="Start date"
+            error={roleErrors?.start_date?.message}
             value={role.start_date ?? ""}
-            onChange={(event) =>
+            onChange={(value) =>
               update({
-                start_date: event.target.value.trim() === "" ? undefined : event.target.value,
+                start_date: value.trim() === "" ? undefined : value,
               })
             }
           />
