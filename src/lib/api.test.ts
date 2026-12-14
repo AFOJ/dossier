@@ -47,8 +47,8 @@ describe("processResume", () => {
         Promise.resolve({
           error: {
             code: "VALIDATION_ERROR",
-            message: "Invalid request",
-            details: [{ path: "/sections/0/text", message: "too_small" }],
+            message: "A server supplied message",
+            details: [{ path: "/sections/0/text", message: "must match pattern" }],
           },
         }),
     }))
@@ -57,8 +57,8 @@ describe("processResume", () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error.code).toBe("VALIDATION_ERROR")
-    expect(error.message).toBe("Invalid request")
-    expect(error.details).toEqual([{ path: "/sections/0/text", message: "too_small" }])
+    expect(error.message).toBe("Some document fields are invalid. Review them and try again.")
+    expect(error.details).toEqual([{ path: "/sections/0/text", message: "must match pattern" }])
   })
 
   it("hides compiler output returned by an older backend", async () => {
@@ -83,6 +83,42 @@ describe("processResume", () => {
     expect(error.details).toEqual([])
   })
 
+  it("uses the busy code to show a retry message", async () => {
+    mockFetchOnce(async () => ({
+      ok: false,
+      status: 503,
+      json: () => Promise.resolve({ error: { code: "COMPILE_BUSY", message: "Queue details" } }),
+    }))
+
+    const error = await processResume({ title: "x", sections: [] }).catch((cause) => cause)
+
+    expect(error.code).toBe("COMPILE_BUSY")
+    expect(error.message).toBe("PDF generation is busy. Please try again shortly.")
+    expect(error.details).toEqual([])
+  })
+
+  it("rejects unexpected validation detail text", async () => {
+    mockFetchOnce(async () => ({
+      ok: false,
+      status: 400,
+      json: () =>
+        Promise.resolve({
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Raw server text",
+            details: [{ path: "/title", message: "Raw server text" }],
+          },
+        }),
+    }))
+
+    const error = await processResume({ title: "x", sections: [] }).catch((cause) => cause)
+
+    expect(error.details).toEqual([])
+    expect(getErrorFeedback(error)).toEqual([
+      "Some document fields are invalid. Review them and try again.",
+    ])
+  })
+
   it("falls back to an internal error when the body is not the envelope", async () => {
     mockFetchOnce(async () => ({
       ok: false,
@@ -95,6 +131,19 @@ describe("processResume", () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error.code).toBe("INTERNAL_ERROR")
     expect(error.details).toEqual([])
+  })
+
+  it("falls back to an internal error for a null response body", async () => {
+    mockFetchOnce(async () => ({
+      ok: false,
+      status: 500,
+      json: () => Promise.resolve(null),
+    }))
+
+    const error = await processResume({ title: "x", sections: [] }).catch((cause) => cause)
+
+    expect(error.code).toBe("INTERNAL_ERROR")
+    expect(error.message).toBe("Something went wrong on the server. Please try again.")
   })
 
   it("wraps network failures in a NETWORK_ERROR", async () => {
@@ -153,7 +202,9 @@ describe("getErrorFeedback", () => {
   it("falls back to the message when there are no details", () => {
     const error = new ApiError("NETWORK_ERROR", "No connection", [])
 
-    expect(getErrorFeedback(error)).toEqual(["No connection"])
+    expect(getErrorFeedback(error)).toEqual([
+      "Could not reach the server. Check your connection and try again.",
+    ])
   })
 })
 
@@ -163,7 +214,9 @@ describe("formatApiError", () => {
       { path: "/title", message: "required" },
     ])
 
-    expect(formatApiError(error)).toBe("Invalid request (/title: required)")
+    expect(formatApiError(error)).toBe(
+      "Some document fields are invalid. Review them and try again. (/title: required)",
+    )
   })
 
   it("hides compiler details", () => {
@@ -175,6 +228,8 @@ describe("formatApiError", () => {
   it("uses just the message when there are no details", () => {
     const error = new ApiError("NETWORK_ERROR", "No connection", [])
 
-    expect(formatApiError(error)).toBe("No connection")
+    expect(formatApiError(error)).toBe(
+      "Could not reach the server. Check your connection and try again.",
+    )
   })
 })
