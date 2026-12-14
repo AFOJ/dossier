@@ -35,12 +35,18 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   const [isDownloading, setIsDownloading] = useState(false)
 
   const { settings } = useSettings()
+  const dateFormat = settings.documents.resumeDateFormat
 
   const blobRef = useRef<Blob | undefined>(undefined)
   const urlRef = useRef<string | undefined>(undefined)
   const inFlightRef = useRef<Promise<void> | undefined>(undefined)
 
   const resumeRef = useRef(resume)
+  const dateFormatRef = useRef(dateFormat)
+
+  useEffect(() => {
+    dateFormatRef.current = dateFormat
+  }, [dateFormat])
 
   useEffect(() => {
     return () => {
@@ -61,6 +67,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
         setError(undefined)
 
         const requested = resumeRef.current
+        const requestedDateFormat = dateFormatRef.current
         const { blob, processedAt } = await ensureProcessedResume(requested)
 
         // The active resume changed while the PDF was generating (e.g. an
@@ -69,6 +76,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
         isStale =
           current.id !== requested.id ||
           current.updatedAt.getTime() !== requested.updatedAt.getTime()
+        isStale = isStale || dateFormatRef.current !== requestedDateFormat
 
         if (!isStale) {
           if (urlRef.current) {
@@ -86,7 +94,11 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
         setError(
           cause instanceof ApiError
             ? cause
-            : new ApiError("NETWORK_ERROR", "Something went wrong while preparing the resume.", []),
+            : new ApiError(
+                "PREPARATION_ERROR",
+                "Something went wrong while preparing the PDF. Please try again.",
+                [],
+              ),
         )
       }
 
@@ -112,7 +124,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
     // every parent render, while (resumeId, resumeUpdatedAt) capture any
     // real content change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, resumeId, resumeUpdatedAt])
+  }, [load, resumeId, resumeUpdatedAt, dateFormat])
 
   const download = useCallback(async () => {
     setIsDownloading(true)

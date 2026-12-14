@@ -3,6 +3,7 @@ import { db } from "@/db/db"
 import { entryToBlob, getValidProcessedEntity, saveProcessedEntity } from "@/db/entityCache"
 import { processCoverLetter } from "@/lib/api"
 import { toCoverLetterPayload } from "@/lib/coverLetterPayload"
+import { getSettings } from "@/db/settings"
 
 export interface ProcessedCoverLetter {
   blob: Blob
@@ -12,10 +13,12 @@ export interface ProcessedCoverLetter {
 export async function ensureProcessedCoverLetter(
   letter: CoverLetter,
 ): Promise<ProcessedCoverLetter> {
+  const formatKey = `cover-letter:${(await getSettings()).documents.coverLetterDateFormat}`
   const cached = await getValidProcessedEntity({
     entityType: "coverLetter",
     entityId: letter.id!,
     entityUpdatedAt: letter.updatedAt,
+    formatKey,
   })
 
   if (cached) {
@@ -36,6 +39,7 @@ export async function ensureProcessedCoverLetter(
     entityId: letter.id!,
     blob,
     processedAt,
+    formatKey,
   })
 
   return { blob, processedAt }

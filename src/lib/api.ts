@@ -19,6 +19,7 @@ import type { CoverLetterPayload } from "@/lib/coverLetterPayload"
 const DEFAULT_API_BASE_URL = "http://localhost:3000/"
 const ERROR_MESSAGES = {
   NETWORK_ERROR: "Could not reach the server. Check your connection and try again.",
+  PREPARATION_ERROR: "Something went wrong while preparing the PDF. Please try again.",
   VALIDATION_ERROR: "Some document fields are invalid. Review them and try again.",
   MALFORMED_REQUEST: "The document could not be sent. Please try again.",
   REQUEST_TOO_LARGE: "This document is too large to process. Please shorten it and try again.",

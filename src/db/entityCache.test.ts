@@ -65,6 +65,27 @@ describe("entityCache", () => {
     expect(await entryToBlob(entry!).text()).toBe("%PDF-fake")
   })
 
+  it("invalidates a PDF when its document date format changes", async () => {
+    const id = await createResume("Frontend", [])
+    const resume = (await db.resumes.get(id))!
+    await saveProcessedEntity({
+      entityType: "resume",
+      entityId: id,
+      blob: PDF(),
+      formatKey: "resume:long",
+    })
+
+    expect(
+      await getValidProcessedEntity({
+        entityType: "resume",
+        entityId: id,
+        entityUpdatedAt: resume.updatedAt,
+        formatKey: "resume:short",
+      }),
+    ).toBeNull()
+    expect(await db.entityCache.get(`resume:${id}`)).toBeUndefined()
+  })
+
   it("serves fresh entries for an unchanged cover letter", async () => {
     const id = await createCoverLetter({ title: "Acme", body: "<p>Hello</p>" })
     const letter = (await db.coverLetters.get(id))!

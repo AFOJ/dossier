@@ -40,6 +40,7 @@ beforeEach(async () => {
   await db.profiles.clear()
   await db.resumes.clear()
   await db.entityCache.clear()
+  await db.settings.clear()
 
   mockProcessResume.mockImplementation(() => Promise.resolve(PDF()))
 })
@@ -140,6 +141,17 @@ describe("useProcessedResume", () => {
     expect(mockProcessResume).toHaveBeenCalledTimes(2)
   }, 20_000)
 
+  it("refreshes an open preview when the document date format changes", async () => {
+    const resume = await makeResume()
+    const { result } = renderHook(() => useProcessedResume(resume))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+  }, 20_000)
+
   it("reports errors from processing and recovers via retry", async () => {
     mockProcessResume.mockRejectedValueOnce(
       new Error("Something went wrong while preparing the resume."),
@@ -150,6 +162,7 @@ describe("useProcessedResume", () => {
 
     await waitFor(() => expect(result.current.status).toBe("error"))
     expect(result.current.error?.message).toContain("Something went wrong")
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
 
     // Retry (same path as the download action) recovers.
     mockProcessResume.mockResolvedValueOnce(PDF())
@@ -158,6 +171,24 @@ describe("useProcessedResume", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"))
     expect(mockProcessResume).toHaveBeenCalledTimes(2)
   }, 20_000)
+
+  it("keeps the saved-date correction error when PDF preparation rejects a date", async () => {
+    const id = await createResume("Old dates", [
+      {
+        type: "projects",
+        title: "Projects",
+        projects: [{ name: "Project", technologies: [], bullets: [], start_date: "Summer 2025" }],
+      },
+    ])
+    const resume = (await db.resumes.get(id))!
+
+    const { result } = renderHook(() => useProcessedResume(resume))
+
+    await waitFor(() => expect(result.current.status).toBe("error"))
+    expect(result.current.error?.code).toBe("VALIDATION_ERROR")
+    expect(result.current.error?.message).toContain("needs a month and year")
+    expect(mockProcessResume).not.toHaveBeenCalled()
+  })
 
   it("names the PDF download from the resume filename format", async () => {
     const resume = await makeResume()

@@ -45,6 +45,7 @@ beforeEach(async () => {
   await db.profiles.clear()
   await db.coverLetters.clear()
   await db.entityCache.clear()
+  await db.settings.clear()
 
   mockProcessCoverLetter.mockImplementation(() => Promise.resolve(PDF()))
 })
@@ -157,6 +158,17 @@ describe("useProcessedCoverLetter", () => {
     expect(mockProcessCoverLetter).toHaveBeenCalledTimes(2)
   }, 20_000)
 
+  it("refreshes an open preview when the letter date format changes", async () => {
+    const letter = await makeLetter()
+    const { result } = renderHook(() => useProcessedCoverLetter(letter))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    await upsertSettings({ documents: { coverLetterDateFormat: "short" } })
+
+    await waitFor(() => expect(mockProcessCoverLetter).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+  }, 20_000)
+
   it("reports errors from processing and recovers via retry", async () => {
     mockProcessCoverLetter.mockRejectedValueOnce(
       new Error("Something went wrong while preparing the cover letter."),
@@ -167,6 +179,7 @@ describe("useProcessedCoverLetter", () => {
 
     await waitFor(() => expect(result.current.status).toBe("error"))
     expect(result.current.error?.message).toContain("Something went wrong")
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
 
     // Retry (same path as the download action) recovers.
     mockProcessCoverLetter.mockResolvedValueOnce(PDF())

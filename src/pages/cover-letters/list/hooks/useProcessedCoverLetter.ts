@@ -26,11 +26,17 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
   const [isDownloading, setIsDownloading] = useState(false)
 
   const { settings } = useSettings()
+  const dateFormat = settings.documents.coverLetterDateFormat
 
   const blobRef = useRef<Blob | undefined>(undefined)
   const urlRef = useRef<string | undefined>(undefined)
   const inFlightRef = useRef<Promise<void> | undefined>(undefined)
   const letterRef = useRef(letter)
+  const dateFormatRef = useRef(dateFormat)
+
+  useEffect(() => {
+    dateFormatRef.current = dateFormat
+  }, [dateFormat])
 
   useEffect(() => {
     return () => {
@@ -51,6 +57,7 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
         setError(undefined)
 
         const requested = letterRef.current
+        const requestedDateFormat = dateFormatRef.current
         const { blob, processedAt } = await ensureProcessedCoverLetter(requested)
 
         // The active letter changed while the PDF was generating (e.g. an
@@ -59,6 +66,7 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
         isStale =
           current.id !== requested.id ||
           current.updatedAt.getTime() !== requested.updatedAt.getTime()
+        isStale = isStale || dateFormatRef.current !== requestedDateFormat
 
         if (!isStale) {
           if (urlRef.current) {
@@ -77,8 +85,8 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
           cause instanceof ApiError
             ? cause
             : new ApiError(
-                "NETWORK_ERROR",
-                "Something went wrong while preparing the cover letter.",
+                "PREPARATION_ERROR",
+                "Something went wrong while preparing the PDF. Please try again.",
                 [],
               ),
         )
@@ -99,7 +107,7 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
     letterRef.current = letter
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, letterId, letterUpdatedAt])
+  }, [load, letterId, letterUpdatedAt, dateFormat])
 
   const download = useCallback(async () => {
     setIsDownloading(true)

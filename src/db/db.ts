@@ -52,6 +52,7 @@ export interface EntityCacheEntry {
   contentType: string
   processedAt: Date
   expiresAt: Date
+  formatKey?: string
 }
 
 export interface CoverLetter {
