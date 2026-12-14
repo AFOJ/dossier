@@ -103,6 +103,43 @@ describe("processResume", () => {
     expect(error.details).toEqual([])
   })
 
+  it("uses the size-limit code to show a useful message", async () => {
+    mockFetchOnce(async () => ({
+      ok: false,
+      status: 413,
+      json: () =>
+        Promise.resolve({
+          error: { code: "REQUEST_TOO_LARGE", message: "Kestrel request size limit exceeded" },
+        }),
+    }))
+
+    const error = await processResume({ title: "x", sections: [] }).catch((cause) => cause)
+
+    expect(error.code).toBe("REQUEST_TOO_LARGE")
+    expect(error.message).toBe(
+      "This document is too large to process. Please shorten it and try again.",
+    )
+    expect(error.details).toEqual([])
+  })
+
+  it("accepts the known calendar-date validation detail", async () => {
+    mockFetchOnce(async () => ({
+      ok: false,
+      status: 400,
+      json: () =>
+        Promise.resolve({
+          error: {
+            code: "VALIDATION_ERROR",
+            details: [{ path: "/date", message: "must be a real calendar date" }],
+          },
+        }),
+    }))
+
+    const error = await processResume({ title: "x", sections: [] }).catch((cause) => cause)
+
+    expect(error.details).toEqual([{ path: "/date", message: "must be a real calendar date" }])
+  })
+
   it("rejects unexpected validation detail text", async () => {
     mockFetchOnce(async () => ({
       ok: false,

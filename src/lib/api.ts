@@ -21,6 +21,7 @@ const ERROR_MESSAGES = {
   NETWORK_ERROR: "Could not reach the server. Check your connection and try again.",
   VALIDATION_ERROR: "Some document fields are invalid. Review them and try again.",
   MALFORMED_REQUEST: "The document could not be sent. Please try again.",
+  REQUEST_TOO_LARGE: "This document is too large to process. Please shorten it and try again.",
   COMPILE_ERROR: "Could not generate the PDF. Please try again.",
   COMPILE_BUSY: "PDF generation is busy. Please try again shortly.",
   NOT_FOUND: "The requested service was not found.",
@@ -137,7 +138,7 @@ async function toApiError(response: Response): Promise<ApiError> {
 }
 
 const VALIDATION_MESSAGE =
-  /^(must be (?:string|array|object|null)|must match pattern|must NOT have fewer than 1 characters|must NOT have fewer items|must NOT have additional properties|must be equal to constant|must match (?:exactly one schema in oneOf|a schema in anyOf)|must have required property '[a-z_]+')$/
+  /^(must be (?:string|array|object|null)|must be a real calendar date|must match pattern|must NOT have fewer than 1 characters|must NOT have fewer items|must NOT have additional properties|must be equal to constant|must match (?:exactly one schema in oneOf|a schema in anyOf)|must have required property '[a-z_]+')$/
 const VALIDATION_PATH = /^(?:\/(?:[a-z_]+|\d+))*$/
 
 function isKnownValidationDetail(path: string, message: string): boolean {
@@ -148,6 +149,7 @@ function normalizeCode(value: unknown): ApiErrorCode {
   if (
     value === "VALIDATION_ERROR" ||
     value === "MALFORMED_REQUEST" ||
+    value === "REQUEST_TOO_LARGE" ||
     value === "COMPILE_ERROR" ||
     value === "COMPILE_BUSY" ||
     value === "NOT_FOUND" ||
