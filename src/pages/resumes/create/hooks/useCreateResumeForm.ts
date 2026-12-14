@@ -200,7 +200,7 @@ export const resumeFormSchema = z
               )
             }
 
-            if (!isMonthValue(company.start_date)) {
+            if (!isMonthOrYear(company.start_date)) {
               addSectionIssue(
                 sectionIndex,
                 ["companies", companyIndex, "start_date"],
@@ -208,7 +208,7 @@ export const resumeFormSchema = z
               )
             }
 
-            if (company.end_date !== undefined && !isMonthValue(company.end_date)) {
+            if (company.end_date !== undefined && !isMonthOrYear(company.end_date)) {
               addSectionIssue(
                 sectionIndex,
                 ["companies", companyIndex, "end_date"],
@@ -239,7 +239,7 @@ export const resumeFormSchema = z
               }
 
               const hasStart = (role.start_date ?? "").trim() !== ""
-              if (hasStart && !isMonthValue(role.start_date!)) {
+              if (hasStart && !isMonthOrYear(role.start_date!)) {
                 addSectionIssue(
                   sectionIndex,
                   ["companies", companyIndex, "roles", roleIndex, "start_date"],
@@ -247,9 +247,9 @@ export const resumeFormSchema = z
                 )
               }
               const endDateIsNonEmptyInvalid =
-                role.end_date !== undefined && role.end_date !== "" && !isMonthValue(role.end_date)
+                role.end_date !== undefined && role.end_date !== "" && !isMonthOrYear(role.end_date)
               const hasValidEnd =
-                role.end_date !== undefined && role.end_date !== "" && isMonthValue(role.end_date)
+                role.end_date !== undefined && role.end_date !== "" && isMonthOrYear(role.end_date)
 
               if (endDateIsNonEmptyInvalid) {
                 addSectionIssue(

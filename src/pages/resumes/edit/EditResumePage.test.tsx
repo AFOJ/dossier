@@ -302,7 +302,7 @@ it("reopens a current project and saves an end-only month", async () => {
       sections: [
         {
           type: "projects",
-          date_format: "long",
+          date_format: "default",
           title: "Projects",
           projects: [{ name: "Dashboard", end_date: "2025-09", technologies: [], bullets: [] }],
         },

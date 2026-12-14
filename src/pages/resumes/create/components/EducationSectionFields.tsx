@@ -33,7 +33,7 @@ import {
 } from "@/pages/resumes/create/hooks/useCreateResumeForm"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { DragDropHorizontalIcon, ArrowDownIcon, Trash } from "@hugeicons/core-free-icons"
-import { useState, memo } from "react"
+import { useState, useRef, memo } from "react"
 import { CSS } from "@dnd-kit/utilities"
 import { useFocusLastRow } from "@/hooks/useFocusLastRow"
 import { cn } from "@/utils"
@@ -136,6 +136,9 @@ type InstitutionRowProps = {
 
 function InstitutionRowImpl(props: Readonly<InstitutionRowProps>) {
   const { sectionIndex, institution, index, onChange, onRemove, clearErrors } = props
+  const previousEndDate = useRef(
+    institution.end_date === "In progress" ? "" : (institution.end_date ?? ""),
+  )
 
   const {
     formState: { errors },
@@ -235,14 +238,22 @@ function InstitutionRowImpl(props: Readonly<InstitutionRowProps>) {
               id={`section-${sectionIndex}-education-end-${index}`}
               label="End date"
               value={institution.end_date}
-              onChange={(value) => update({ end_date: value })}
+              onChange={(value) => {
+                previousEndDate.current = value
+                update({ end_date: value })
+              }}
             />
           )}
           <div className="flex items-center gap-2 text-sm">
             <SyncSwitch
               label="Education in progress"
               checked={institution.end_date === "In progress"}
-              onCheckedChange={(checked) => update({ end_date: checked ? "In progress" : "" })}
+              onCheckedChange={(checked) => {
+                if (checked && institution.end_date !== "In progress") {
+                  previousEndDate.current = institution.end_date ?? ""
+                }
+                update({ end_date: checked ? "In progress" : previousEndDate.current })
+              }}
             />
             <span>In progress</span>
           </div>

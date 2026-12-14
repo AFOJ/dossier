@@ -744,6 +744,34 @@ describe("useCreateResumeForm", () => {
       expect(mockToast.success).toHaveBeenCalled()
     })
 
+    it("accepts saved year-only company and role dates", async () => {
+      vi.mocked(createResume).mockResolvedValueOnce("ok")
+      const { result } = renderHook(() => useCreateResumeForm())
+
+      act(() => {
+        result.current.form.setValue("title", "My Resume")
+        result.current.addSection("experience")
+        result.current.updateSection(0, {
+          type: "experience",
+          title: "Experience",
+          companies: [
+            {
+              company_name: "Spotify",
+              start_date: "2020",
+              end_date: "2024",
+              roles: [{ job_title: "Dev", bullets: [], start_date: "2020", end_date: "2022" }],
+            },
+          ],
+        })
+      })
+
+      await act(async () => {
+        await result.current.onSubmit()
+      })
+
+      expect(createResume).toHaveBeenCalled()
+    })
+
     it("allows a fully valid resume through", async () => {
       vi.mocked(createResume).mockResolvedValueOnce("ok")
 

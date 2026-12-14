@@ -95,4 +95,37 @@ describe("MonthInput", () => {
       screen.getByRole("button", { name: "Change End date: January 2021" }),
     ).toBeInTheDocument()
   })
+
+  it("preserves a four-digit year below 100", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<MonthInput id="date" label="Start date" value="0005-02" onChange={onChange} />)
+
+    await user.click(screen.getByRole("button", { name: "Change Start date: February 0005" }))
+    await user.click(screen.getByRole("option", { name: "Mar" }))
+
+    expect(onChange).toHaveBeenCalledWith("0005-03")
+  })
+
+  it("reveals the month when correcting an end date order error", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <DateFormatContext.Provider value="year">
+        <MonthInput
+          id="date"
+          label="End date"
+          value="2022-02"
+          error="End date cannot be before start date"
+          onChange={onChange}
+        />
+      </DateFormatContext.Provider>,
+    )
+
+    const trigger = screen.getByRole("button", { name: "Change End date: Feb 2022" })
+    expect(trigger).toHaveAttribute("aria-invalid", "true")
+    await user.click(trigger)
+    await user.click(screen.getByRole("option", { name: "Mar" }))
+    expect(onChange).toHaveBeenCalledWith("2022-03")
+  })
 })

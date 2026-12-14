@@ -168,6 +168,23 @@ describe("CreateResumePage", () => {
     expect(endInput).toBeDisabled()
   })
 
+  it("restores an education end date after toggling In progress off", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await addSectionViaMenu(user, "Education")
+    await user.click(screen.getByRole("button", { name: "Add school" }))
+
+    const endInput = screen.getByLabelText("End date")
+    fireEvent.change(endInput, { target: { value: "2024-06" } })
+    const progressSwitch = screen.getByRole("switch", { name: "Education in progress" })
+
+    await user.click(progressSwitch)
+    expect(screen.queryByLabelText("End date")).not.toBeInTheDocument()
+    await user.click(progressSwitch)
+
+    expect(screen.getByLabelText("End date")).toHaveValue("2024-06")
+  })
+
   it("gives each role its own current-work switch", async () => {
     const user = userEvent.setup()
     renderPage()

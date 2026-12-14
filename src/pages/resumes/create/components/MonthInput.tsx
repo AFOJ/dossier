@@ -1,4 +1,4 @@
-import { DatePickerInput } from "@/components/ui/date-picker"
+import { DatePickerInput, createCalendarDate } from "@/components/ui/date-picker"
 import { parseMonth } from "@/lib/documentDates"
 import { useSectionDateFormat } from "./DateFormatContext"
 
@@ -25,15 +25,16 @@ export function MonthInput({
   const parsed = parseMonth(value)
   const year = /^\d{4}$/.test(value?.trim() ?? "") ? Number(value!.trim()) : undefined
   const selected = parsed
-    ? new Date(Number(parsed.slice(0, 4)), Number(parsed.slice(5)) - 1, 1)
+    ? createCalendarDate(Number(parsed.slice(0, 4)), Number(parsed.slice(5)) - 1)
     : year
-      ? new Date(year, 0, 1)
+      ? createCalendarDate(year, 0)
       : undefined
   const legacy = value?.trim() && !parsed && !year
-  const displayYearOnly = yearOnly ?? sectionFormat === "year"
+  const displayYearOnly =
+    (yearOnly ?? sectionFormat === "year") && error !== "End date cannot be before start date"
 
   return (
-    <div aria-invalid={error ? true : undefined}>
+    <div>
       <DatePickerInput
         id={id}
         label={label}
@@ -43,8 +44,8 @@ export function MonthInput({
           onChange(
             date
               ? displayYearOnly
-                ? `${date.getFullYear()}-${parsed?.slice(5) ?? "01"}`
-                : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`
+                ? `${String(date.getFullYear()).padStart(4, "0")}-${parsed?.slice(5) ?? "01"}`
+                : `${String(date.getFullYear()).padStart(4, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}`
               : "",
           )
         }
@@ -55,6 +56,7 @@ export function MonthInput({
         animated={false}
         placeholder={displayYearOnly ? "Choose a year" : "Choose a month"}
         disabled={disabled}
+        invalid={Boolean(error)}
         clearable
         triggerClassName="w-full"
         calendarProps={{ "aria-label": label }}

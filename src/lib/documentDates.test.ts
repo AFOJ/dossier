@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { formatResumeDate, parseMonth, resolveSectionDateFormat } from "@/lib/documentDates"
+import { ApiError } from "@/lib/api"
 
 describe("document dates", () => {
   it("parses saved month formats without guessing ambiguous dates", () => {
     expect(parseMonth("2025-01")).toBe("2025-01")
     expect(parseMonth("January 2025")).toBe("2025-01")
     expect(parseMonth("Jan 2025")).toBe("2025-01")
+    expect(parseMonth("January  2025")).toBe("2025-01")
+    expect(parseMonth("Jan\t2025")).toBe("2025-01")
     expect(parseMonth("03-2025")).toBe("2025-03")
     expect(parseMonth("Summer 2025")).toBeUndefined()
     expect(parseMonth("03-25/2025")).toBeUndefined()
@@ -18,6 +21,12 @@ describe("document dates", () => {
     expect(formatResumeDate("2025", "long")).toBe("January 2025")
     expect(formatResumeDate("2025", "short")).toBe("Jan 2025")
     expect(() => formatResumeDate("Summer 2025", "long")).toThrow("needs a month and year")
+    try {
+      formatResumeDate("Summer 2025", "long")
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError)
+      expect((error as ApiError).code).toBe("VALIDATION_ERROR")
+    }
   })
 
   it("infers old section formats from saved dates and honours an explicit default", () => {
@@ -29,6 +38,9 @@ describe("document dates", () => {
     expect(resolveSectionDateFormat(education("2002", "2006"), "long")).toBe("year")
     expect(resolveSectionDateFormat(education("Jan 2002", "Sep 2006"), "long")).toBe("short")
     expect(resolveSectionDateFormat(education("January 2002", "September 2006"), "short")).toBe(
+      "long",
+    )
+    expect(resolveSectionDateFormat(education("January  2002", "September 2006"), "short")).toBe(
       "long",
     )
     expect(resolveSectionDateFormat(education("2002-01", "2006-09"), "year")).toBe("long")

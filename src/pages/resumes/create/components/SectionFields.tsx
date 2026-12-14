@@ -16,7 +16,7 @@ import {
 import type { UseFormClearErrors } from "react-hook-form"
 import { useSettings } from "@/hooks/useSettings"
 import { DateFormatContext } from "./DateFormatContext"
-import { getSectionDates, resolveSectionDateFormat } from "@/lib/documentDates"
+import { getSectionDates, parseMonth, resolveSectionDateFormat } from "@/lib/documentDates"
 
 type SectionFieldsProps = {
   section: ResumeSectionData
@@ -36,6 +36,14 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
   const { settings } = useSettings()
   const defaultFormat = settings.documents.resumeDateFormat
   const effectiveFormat = resolveSectionDateFormat(section, defaultFormat)
+  const explicitFormat = "date_format" in section ? section.date_format : undefined
+  const editDateFormat =
+    explicitFormat ??
+    (getSectionDates(section).some(
+      (value) => parseMonth(value) || /^\d{4}$/.test(value?.trim() ?? ""),
+    )
+      ? effectiveFormat
+      : "default")
 
   const textInputId = useId()
 
@@ -62,7 +70,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
       return (
         <DateFormatContext.Provider value={effectiveFormat}>
           <DateFormatControl
-            value={section.date_format ?? effectiveFormat}
+            value={editDateFormat}
             defaultFormat={defaultFormat}
             onChange={(date_format) => onChange({ ...section, date_format })}
           />
@@ -72,7 +80,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
             onChange={(institutions) =>
               onChange({
                 ...section,
-                date_format: section.date_format ?? effectiveFormat,
+                date_format: editDateFormat,
                 institutions,
               })
             }
@@ -94,7 +102,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
       return (
         <DateFormatContext.Provider value={effectiveFormat}>
           <DateFormatControl
-            value={section.date_format ?? effectiveFormat}
+            value={editDateFormat}
             defaultFormat={defaultFormat}
             onChange={(date_format) => onChange({ ...section, date_format })}
           />
@@ -104,7 +112,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
             onChange={(companies) =>
               onChange({
                 ...section,
-                date_format: section.date_format ?? effectiveFormat,
+                date_format: editDateFormat,
                 companies,
               })
             }
@@ -117,7 +125,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
       return (
         <DateFormatContext.Provider value={effectiveFormat}>
           <DateFormatControl
-            value={section.date_format ?? effectiveFormat}
+            value={editDateFormat}
             defaultFormat={defaultFormat}
             onChange={(date_format) => onChange({ ...section, date_format })}
           />
@@ -127,7 +135,7 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
             onChange={(projects) =>
               onChange({
                 ...section,
-                date_format: section.date_format ?? effectiveFormat,
+                date_format: editDateFormat,
                 projects,
               })
             }
@@ -140,16 +148,14 @@ function SectionFieldsImpl(props: Readonly<SectionFieldsProps>) {
       return (
         <DateFormatContext.Provider value={effectiveFormat}>
           <DateFormatControl
-            value={section.date_format ?? effectiveFormat}
+            value={editDateFormat}
             defaultFormat={defaultFormat}
             onChange={(date_format) => onChange({ ...section, date_format })}
           />
           <ListItemsEditor
             sectionIndex={index}
             items={section.items}
-            onChange={(items) =>
-              onChange({ ...section, date_format: section.date_format ?? effectiveFormat, items })
-            }
+            onChange={(items) => onChange({ ...section, date_format: editDateFormat, items })}
             clearErrors={clearErrors}
           />
           <LegacyYearDateNote section={section} format={effectiveFormat} />
