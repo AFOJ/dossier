@@ -17,6 +17,7 @@ import type { ResumePayload } from "@/lib/resumePayload"
 import type { CoverLetterPayload } from "@/lib/coverLetterPayload"
 
 const DEFAULT_API_BASE_URL = "http://localhost:3000/"
+const PUBLIC_COMPILE_MESSAGE = "Could not generate the PDF. Please try again."
 
 function getApiBaseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/+$/, "")
@@ -131,6 +132,9 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
 
   const code = normalizeCode(envelope.error?.code)
+  if (code === "COMPILE_ERROR") {
+    return new ApiError(code, PUBLIC_COMPILE_MESSAGE, [])
+  }
   const message =
     typeof envelope.error?.message === "string" && envelope.error.message
       ? envelope.error.message
@@ -167,6 +171,7 @@ function normalizeCode(value: unknown): ApiErrorCode {
 
 /** Formats an ApiError into a single human-readable sentence. */
 export function formatApiError(error: ApiError): string {
+  if (error.code === "COMPILE_ERROR") return PUBLIC_COMPILE_MESSAGE
   const firstDetail = error.details[0]
 
   if (typeof firstDetail === "string") {
@@ -191,9 +196,10 @@ const CASCADE_MESSAGE = /oneOf|additional propert|equal to constant|required pro
  * JSON Schema oneOf validators emit misleading cascade noise ("must match
  * exactly one schema", failed attempts on the section root), so those are
  * filtered first; if that leaves nothing, the raw details are shown instead.
- * String details (LaTeX log excerpts) are shown verbatim.
+ * Compiler output is never shown to the user, including responses from older servers.
  */
 export function getErrorFeedback(error: ApiError): string[] {
+  if (error.code === "COMPILE_ERROR") return [PUBLIC_COMPILE_MESSAGE]
   const objectDetails = error.details.filter(
     (detail): detail is { path: string; message: string } => typeof detail === "object",
   )

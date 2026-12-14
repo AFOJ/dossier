@@ -61,7 +61,7 @@ describe("processResume", () => {
     expect(error.details).toEqual([{ path: "/sections/0/text", message: "too_small" }])
   })
 
-  it("throws a compile error with log excerpts on 422", async () => {
+  it("hides compiler output returned by an older backend", async () => {
     mockFetchOnce(async () => ({
       ok: false,
       status: 422,
@@ -69,8 +69,8 @@ describe("processResume", () => {
         Promise.resolve({
           error: {
             code: "COMPILE_ERROR",
-            message: "LaTeX compilation failed",
-            details: ["! Undefined control sequence."],
+            message: "tectonic exited with an error",
+            details: ["/tmp/dossier-private: ! Undefined control sequence."],
           },
         }),
     }))
@@ -79,7 +79,8 @@ describe("processResume", () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error.code).toBe("COMPILE_ERROR")
-    expect(error.details).toEqual(["! Undefined control sequence."])
+    expect(error.message).toBe("Could not generate the PDF. Please try again.")
+    expect(error.details).toEqual([])
   })
 
   it("falls back to an internal error when the body is not the envelope", async () => {
@@ -141,12 +142,12 @@ describe("getErrorFeedback", () => {
     expect(getErrorFeedback(error)).toHaveLength(5)
   })
 
-  it("shows LaTeX log excerpts verbatim for compile errors", () => {
+  it("hides LaTeX log excerpts for compile errors", () => {
     const error = new ApiError("COMPILE_ERROR", "Compilation failed", [
       "! Undefined control sequence.\nl.42 \\foo",
     ])
 
-    expect(getErrorFeedback(error)).toEqual(["! Undefined control sequence.\nl.42 \\foo"])
+    expect(getErrorFeedback(error)).toEqual(["Could not generate the PDF. Please try again."])
   })
 
   it("falls back to the message when there are no details", () => {
@@ -165,10 +166,10 @@ describe("formatApiError", () => {
     expect(formatApiError(error)).toBe("Invalid request (/title: required)")
   })
 
-  it("appends string details verbatim", () => {
+  it("hides compiler details", () => {
     const error = new ApiError("COMPILE_ERROR", "Compilation failed", ["! LaTeX Error"])
 
-    expect(formatApiError(error)).toBe("Compilation failed (! LaTeX Error)")
+    expect(formatApiError(error)).toBe("Could not generate the PDF. Please try again.")
   })
 
   it("uses just the message when there are no details", () => {
