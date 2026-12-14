@@ -217,6 +217,18 @@ export function getErrorFeedback(error: ApiError): string[] {
   return [ERROR_MESSAGES.VALIDATION_ERROR]
 }
 
+export function getPreviewErrorDisplay(error: ApiError): {
+  heading: string
+  feedback: string[]
+} {
+  const feedback = getErrorFeedback(error)
+  const heading = feedback.some((line) => line.trim() === error.message.trim())
+    ? "Could not prepare preview"
+    : error.message
+
+  return { heading, feedback }
+}
+
 function collectDetailLines(
   details: { path: string; message: string }[],
   skipCascade = true,

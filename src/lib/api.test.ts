@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { ApiError, formatApiError, getErrorFeedback, processResume } from "@/lib/api"
+import {
+  ApiError,
+  formatApiError,
+  getErrorFeedback,
+  getPreviewErrorDisplay,
+  processResume,
+} from "@/lib/api"
 
 function mockFetchOnce(impl: () => Promise<unknown>) {
   const fetchMock = vi.fn(impl)
@@ -205,6 +211,30 @@ describe("getErrorFeedback", () => {
     expect(getErrorFeedback(error)).toEqual([
       "Could not reach the server. Check your connection and try again.",
     ])
+  })
+})
+
+describe("getPreviewErrorDisplay", () => {
+  it("uses a fallback heading when the feedback repeats the message", () => {
+    const error = new ApiError("COMPILE_ERROR", "Could not generate the PDF. Please try again.", [])
+
+    expect(getPreviewErrorDisplay(error)).toEqual({
+      heading: "Could not prepare preview",
+      feedback: ["Could not generate the PDF. Please try again."],
+    })
+  })
+
+  it("keeps the message as heading when field details add information", () => {
+    const error = new ApiError(
+      "VALIDATION_ERROR",
+      "Some document fields are invalid. Review them and try again.",
+      [{ path: "/sections/0/start_date", message: "must match pattern" }],
+    )
+
+    expect(getPreviewErrorDisplay(error)).toEqual({
+      heading: "Some document fields are invalid. Review them and try again.",
+      feedback: ["/sections/0/start_date: must match pattern"],
+    })
   })
 })
 
