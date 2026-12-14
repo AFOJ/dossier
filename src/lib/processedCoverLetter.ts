@@ -12,8 +12,10 @@ export interface ProcessedCoverLetter {
 
 export async function ensureProcessedCoverLetter(
   letter: CoverLetter,
+  format?: "short" | "long",
 ): Promise<ProcessedCoverLetter> {
-  const formatKey = `cover-letter:${(await getSettings()).documents.coverLetterDateFormat}`
+  const selectedFormat = format ?? (await getSettings()).documents.coverLetterDateFormat
+  const formatKey = `cover-letter:${selectedFormat}`
   const cached = await getValidProcessedEntity({
     entityType: "coverLetter",
     entityId: letter.id!,
@@ -26,7 +28,7 @@ export async function ensureProcessedCoverLetter(
   }
 
   const expectedUpdatedAt = letter.updatedAt
-  const blob = await processCoverLetter(await toCoverLetterPayload(letter))
+  const blob = await processCoverLetter(await toCoverLetterPayload(letter, selectedFormat))
 
   const currentLetter = await db.coverLetters.get(letter.id!)
   if (!currentLetter || currentLetter.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {

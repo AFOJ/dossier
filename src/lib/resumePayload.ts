@@ -88,15 +88,18 @@ export interface ResumePayload {
   sections: ResumePayloadSection[]
 }
 
-export async function toResumePayload(resume: Resume): Promise<ResumePayload> {
-  const { resumeDateFormat: format } = (await getSettings()).documents
+export async function toResumePayload(
+  resume: Resume,
+  format?: ResumeDateFormat,
+): Promise<ResumePayload> {
+  const resolvedFormat = format ?? (await getSettings()).documents.resumeDateFormat
   const contact =
     resume.syncProfile === false ? resume.contact : ((await getProfile()) ?? resume.contact)
 
   return {
     title: resume.title.trim(),
     contact: toContactPayload(contact),
-    sections: resume.sections.map((section) => toSectionPayload(section, format)),
+    sections: resume.sections.map((section) => toSectionPayload(section, resolvedFormat)),
   }
 }
 

@@ -37,9 +37,8 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   const { settings } = useSettings()
   const dateFormat = settings.documents.resumeDateFormat
 
-  const blobRef = useRef<Blob | undefined>(undefined)
   const urlRef = useRef<string | undefined>(undefined)
-  const inFlightRef = useRef<Promise<void> | undefined>(undefined)
+  const inFlightRef = useRef<Promise<Blob | undefined> | undefined>(undefined)
 
   const resumeRef = useRef(resume)
   const dateFormatRef = useRef(dateFormat)
@@ -56,59 +55,59 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
     }
   }, [])
 
-  const load = useCallback<() => Promise<void> | undefined>(() => {
+  const load = useCallback<() => Promise<Blob | undefined>>(() => {
     if (inFlightRef.current) {
       return inFlightRef.current
     }
 
-    async function fetch(): Promise<void> {
-      let isStale = false
-      try {
-        setError(undefined)
-
+    async function fetch(): Promise<Blob | undefined> {
+      for (;;) {
         const requested = resumeRef.current
         const requestedDateFormat = dateFormatRef.current
-        const { blob, processedAt } = await ensureProcessedResume(requested)
+        const isStale = () => {
+          const current = resumeRef.current
+          return (
+            current.id !== requested.id ||
+            current.updatedAt.getTime() !== requested.updatedAt.getTime() ||
+            dateFormatRef.current !== requestedDateFormat
+          )
+        }
 
-        // The active resume changed while the PDF was generating (e.g. an
-        // edit landed mid-flight): discard the stale result and refetch.
-        const current = resumeRef.current
-        isStale =
-          current.id !== requested.id ||
-          current.updatedAt.getTime() !== requested.updatedAt.getTime()
-        isStale = isStale || dateFormatRef.current !== requestedDateFormat
+        setStatus("loading")
+        setError(undefined)
+        try {
+          const { blob, processedAt } = await ensureProcessedResume(requested, requestedDateFormat)
 
-        if (!isStale) {
+          if (isStale()) continue
           if (urlRef.current) {
             URL.revokeObjectURL(urlRef.current)
           }
 
-          blobRef.current = blob
           urlRef.current = URL.createObjectURL(blob)
           setUrl(urlRef.current)
           setProcessedAt(processedAt)
           setStatus("ready")
+          return blob
+        } catch (cause) {
+          if (isStale()) continue
+          setStatus("error")
+          setError(
+            cause instanceof ApiError
+              ? cause
+              : new ApiError(
+                  "PREPARATION_ERROR",
+                  "Something went wrong while preparing the PDF. Please try again.",
+                  [],
+                ),
+          )
+          return undefined
         }
-      } catch (cause) {
-        setStatus("error")
-        setError(
-          cause instanceof ApiError
-            ? cause
-            : new ApiError(
-                "PREPARATION_ERROR",
-                "Something went wrong while preparing the PDF. Please try again.",
-                [],
-              ),
-        )
-      }
-
-      inFlightRef.current = undefined
-      if (isStale) {
-        return fetch()
       }
     }
 
-    const promise = fetch()
+    const promise = fetch().finally(() => {
+      if (inFlightRef.current === promise) inFlightRef.current = undefined
+    })
     inFlightRef.current = promise
     return promise
   }, [])
@@ -129,13 +128,8 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   const download = useCallback(async () => {
     setIsDownloading(true)
     try {
-      await load()
-
-      if (!blobRef.current) {
-        throw new ApiError("INTERNAL_ERROR", "The processed resume is not available yet.", [])
-      }
-
-      downloadBlob(getPdfFilenameWithSettings("resume", resumeTitle, settings), blobRef.current)
+      const blob = await load()
+      if (blob) downloadBlob(getPdfFilenameWithSettings("resume", resumeTitle, settings), blob)
     } finally {
       setIsDownloading(false)
     }

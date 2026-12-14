@@ -7,6 +7,7 @@ import { processResume } from "@/lib/api"
 import { downloadBlob } from "@/lib/download"
 import { upsertSettings } from "@/db/settings"
 import { useProcessedResume } from "@/pages/resumes/list/hooks/useProcessedResume"
+import { useSettings } from "@/hooks/useSettings"
 
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -150,6 +151,59 @@ describe("useProcessedResume", () => {
 
     await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(result.current.status).toBe("ready"))
+  }, 20_000)
+
+  it("retries a stale failure with the current format", async () => {
+    const id = await createResume("Dates", [
+      { type: "list", title: "Timeline", items: [{ description: "Entry", date: "2025-02" }] },
+    ])
+    const resume = (await db.resumes.get(id))!
+    let rejectFirst!: (error: Error) => void
+    mockProcessResume.mockReturnValueOnce(
+      new Promise<Blob>((_, reject) => {
+        rejectFirst = reject
+      }),
+    )
+
+    const { result } = renderHook(() => ({
+      preview: useProcessedResume(resume),
+      settings: useSettings().settings,
+    }))
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(1))
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+    await waitFor(() => expect(result.current.settings.documents.resumeDateFormat).toBe("short"))
+
+    rejectFirst(new Error("Old format failed"))
+    await waitFor(() => expect(result.current.preview.status).toBe("ready"))
+    expect(result.current.preview.error).toBeUndefined()
+    expect(mockProcessResume).toHaveBeenCalledTimes(2)
+    expect(mockProcessResume.mock.calls[0][0].sections[0]).toMatchObject({
+      items: [{ date: "February 2025" }],
+    })
+    expect(mockProcessResume.mock.calls[1][0].sections[0]).toMatchObject({
+      items: [{ date: "Feb 2025" }],
+    })
+    expect((await db.entityCache.get(`resume:${resume.id!}`))?.formatKey).toBe("resume:short")
+  }, 20_000)
+
+  it("does not export an old PDF after a failed format refresh, then exports a successful retry", async () => {
+    const resume = await makeResume()
+    const { result } = renderHook(() => useProcessedResume(resume))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    mockProcessResume.mockRejectedValueOnce(new Error("Refresh failed"))
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+    await waitFor(() => expect(result.current.status).toBe("error"))
+
+    mockProcessResume.mockRejectedValueOnce(new Error("Retry failed"))
+    await result.current.download()
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    const freshPdf = new Blob(["fresh"], { type: "application/pdf" })
+    mockProcessResume.mockResolvedValueOnce(freshPdf)
+    await result.current.download()
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(String), freshPdf)
   }, 20_000)
 
   it("reports errors from processing and recovers via retry", async () => {

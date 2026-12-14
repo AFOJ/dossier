@@ -24,7 +24,10 @@ export interface CoverLetterPayload {
   contact?: CoverLetterPayloadContact
 }
 
-export async function toCoverLetterPayload(letter: CoverLetter): Promise<CoverLetterPayload> {
+export async function toCoverLetterPayload(
+  letter: CoverLetter,
+  format?: "short" | "long",
+): Promise<CoverLetterPayload> {
   const contact =
     letter.syncProfile === false ? letter.contact : ((await getProfile()) ?? letter.contact)
 
@@ -37,7 +40,7 @@ export async function toCoverLetterPayload(letter: CoverLetter): Promise<CoverLe
 
   const date = formatCoverLetterDate(
     letter.date,
-    (await getSettings()).documents.coverLetterDateFormat,
+    format ?? (await getSettings()).documents.coverLetterDateFormat,
   )
   if (date) {
     payload.date = date
