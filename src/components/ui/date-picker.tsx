@@ -11,6 +11,7 @@ import {
   type DateRange,
   type Matcher,
   type PropsBase,
+  dateMatchModifiers,
 } from "@daypicker/react"
 import {
   addMonths,
@@ -300,8 +301,9 @@ type SingleDatePickerProps = SharedPickerProps & {
   onValueChange?: (date: Date | undefined) => void
 }
 
-export type MultipleDatePickerProps = SharedPickerProps & {
+export type MultipleDatePickerProps = Omit<SharedPickerProps, "granularity"> & {
   mode: "multiple"
+  granularity?: "day"
   value?: Date[]
   defaultValue?: Date[]
   onValueChange?: (dates: Date[] | undefined) => void
@@ -317,13 +319,15 @@ export type DatePickerInputProps = Omit<SingleDatePickerProps, "className" | "mo
   triggerClassName?: string
   popoverClassName?: string
   clearable?: boolean
+  invalid?: boolean
   closeOnSelect?: boolean
   open?: boolean
   defaultOpen?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
-export type DateRangePickerProps = SharedPickerProps & {
+export type DateRangePickerProps = Omit<SharedPickerProps, "granularity"> & {
+  granularity?: "day"
   value?: DateRangeValue
   defaultValue?: DateRangeValue
   onValueChange?: (range: DateRangeValue | undefined) => void
@@ -442,10 +446,21 @@ export function isValidDate(value: unknown): value is Date {
   return value instanceof Date && isValid(value)
 }
 
+export function createCalendarDate(year: number, month: number, day = 1): Date {
+  const date = new Date(0)
+  date.setFullYear(year, month, day)
+  date.setHours(0, 0, 0, 0)
+  return date
+}
+
 export function normalizeMonth(date: Date, minDate?: Date, maxDate?: Date): Date {
-  const normalized = new Date(date.getFullYear(), date.getMonth(), 1)
-  const minimum = minDate ? new Date(minDate.getFullYear(), minDate.getMonth(), 1) : undefined
-  const maximum = maxDate ? new Date(maxDate.getFullYear(), maxDate.getMonth(), 1) : undefined
+  const normalized = createCalendarDate(date.getFullYear(), date.getMonth())
+  const minimum = minDate
+    ? createCalendarDate(minDate.getFullYear(), minDate.getMonth())
+    : undefined
+  const maximum = maxDate
+    ? createCalendarDate(maxDate.getFullYear(), maxDate.getMonth())
+    : undefined
 
   if (minimum && normalized < minimum) return minimum
   if (maximum && normalized > maximum) return maximum
@@ -580,6 +595,24 @@ function getDisabledMatchers(
   return matchers
 }
 
+function selectableDateInMonth(
+  year: number,
+  month: number,
+  startMonth: Date | undefined,
+  endMonth: Date | undefined,
+  disabledMatchers: Matcher[],
+): Date | undefined {
+  const first = createCalendarDate(year, month)
+  if ((startMonth && first < startMonth) || (endMonth && first > endMonth)) return undefined
+
+  const lastDay = createCalendarDate(year, month + 1, 0).getDate()
+  for (let day = 1; day <= lastDay; day++) {
+    const candidate = createCalendarDate(year, month, day)
+    if (!dateMatchModifiers(candidate, disabledMatchers)) return candidate
+  }
+  return undefined
+}
+
 function isSameRange(a: DateRangeValue | undefined, b: DateRangeValue | undefined) {
   const fromMatches = a?.from && b?.from ? isSameDay(a.from, b.from) : a?.from === b?.from
   const toMatches = a?.to && b?.to ? isSameDay(a.to, b.to) : a?.to === b?.to
@@ -588,6 +621,29 @@ function isSameRange(a: DateRangeValue | undefined, b: DateRangeValue | undefine
 
 function isCompleteRange(range: DateRangeValue | undefined): range is { from: Date; to: Date } {
   return isValidDate(range?.from) && isValidDate(range?.to)
+}
+
+function isSelectableRange(
+  range: DateRangeValue,
+  disabledMatchers: Matcher[],
+  startMonth?: Date,
+  endMonth?: Date,
+): boolean {
+  if (!isCompleteRange(range) || range.from > range.to) return false
+  for (
+    let day = startOfDay(range.from);
+    day <= range.to;
+    day = createCalendarDate(day.getFullYear(), day.getMonth(), day.getDate() + 1)
+  ) {
+    const month = normalizeMonth(day)
+    if (
+      (startMonth && month < startMonth) ||
+      (endMonth && month > endMonth) ||
+      dateMatchModifiers(day, disabledMatchers)
+    )
+      return false
+  }
+  return true
 }
 
 function useControllableValue<T>(
@@ -787,64 +843,115 @@ type YearGridProps = {
   years: number[]
   selectedYear: number
   currentYear: number
-  onSelect: (year: number) => void
+  selectableYearDate: (year: number) => Date | undefined
+  allowEarlier: boolean
+  allowLater: boolean
+  onSelect: (year: number, candidate: Date) => void
   onEscape: () => void
 }
 
-function YearGrid({ years, selectedYear, currentYear, onSelect, onEscape }: YearGridProps) {
-  const selectedIndex = Math.max(0, years.indexOf(selectedYear))
-  const { gridRef, itemRefs, onKeyDown } = useGridNavigation(years.length, {
+function YearGrid({
+  years,
+  selectedYear,
+  currentYear,
+  selectableYearDate,
+  allowEarlier,
+  allowLater,
+  onSelect,
+  onEscape,
+}: YearGridProps) {
+  const [earlierYears, setEarlierYears] = React.useState(0)
+  const [laterYears, setLaterYears] = React.useState(0)
+  const firstYear = Math.max(1, years[0] - (allowEarlier ? earlierYears : 0))
+  const lastYear = years[years.length - 1] + (allowLater ? laterYears : 0)
+  const visibleYears = Array.from(
+    { length: lastYear - firstYear + 1 },
+    (_, index) => firstYear + index,
+  )
+  const selectedIndex = Math.max(0, visibleYears.indexOf(selectedYear))
+  const focusedYear = React.useRef<number | null>(null)
+  const { gridRef, itemRefs, onKeyDown } = useGridNavigation(visibleYears.length, {
     columns: 3,
     onEscape,
   })
 
   React.useLayoutEffect(() => {
+    if (focusedYear.current === selectedYear) return
     const grid = gridRef.current
-    const selectedItem = itemRefs.current[selectedIndex]
+    const preferred = itemRefs.current[selectedIndex]
+    const selectedItem = preferred?.disabled
+      ? itemRefs.current.find((item) => item && !item.disabled)
+      : preferred
     if (!grid || !selectedItem) return
+    focusedYear.current = selectedYear
 
     const centeredTop = selectedItem.offsetTop - (grid.clientHeight - selectedItem.offsetHeight) / 2
     grid.scrollTop = Math.max(0, Math.min(centeredTop, grid.scrollHeight - grid.clientHeight))
     selectedItem?.focus({ preventScroll: true })
-  }, [gridRef, itemRefs, selectedIndex])
+  }, [gridRef, itemRefs, selectedIndex, selectedYear])
 
   return (
-    <div
-      ref={gridRef}
-      className="rdp-year_grid relative grid size-full auto-rows-(--rdp-grid-btn-h) grid-cols-3 content-start gap-x-(--rdp-grid-col-gap) gap-y-(--rdp-grid-row-gap) overflow-y-auto overscroll-contain px-1 pt-1 pb-2 [scrollbar-color:var(--muted-foreground)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[color-mix(in_oklab,var(--muted-foreground)_70%,transparent)] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted-foreground [&::-webkit-scrollbar-track]:bg-transparent"
-      role="listbox"
-      aria-label="Choose year"
-      onKeyDown={onKeyDown}
-    >
-      {years.map((year, index) => {
-        const isSelected = year === selectedYear
-        const isCurrent = year === currentYear
-        return (
-          <Button
-            key={year}
-            ref={(element) => {
-              itemRefs.current[index] = element
-            }}
-            type="button"
-            role="option"
-            tabIndex={index === selectedIndex ? 0 : -1}
-            aria-selected={isSelected}
-            size="sm"
-            variant="ghost"
-            className={cn(
-              "rdp-grid_button",
-              gridButtonClassName,
-              isSelected && cn("rdp-grid_button--selected", gridButtonSelectedClassName),
-              isCurrent &&
-                !isSelected &&
-                cn("rdp-grid_button--current", gridButtonCurrentClassName),
-            )}
-            onClick={() => onSelect(year)}
-          >
-            {year}
-          </Button>
-        )
-      })}
+    <div className="flex size-full min-h-0 flex-col">
+      {allowEarlier && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={firstYear <= 1}
+          onClick={() => setEarlierYears((count) => count + 25)}
+        >
+          Earlier years
+        </Button>
+      )}
+      <div
+        ref={gridRef}
+        className="rdp-year_grid relative grid min-h-0 flex-1 auto-rows-(--rdp-grid-btn-h) grid-cols-3 content-start gap-x-(--rdp-grid-col-gap) gap-y-(--rdp-grid-row-gap) overflow-y-auto overscroll-contain px-1 pt-1 pb-2 [scrollbar-color:var(--muted-foreground)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border-2 [&::-webkit-scrollbar-thumb]:border-solid [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[color-mix(in_oklab,var(--muted-foreground)_70%,transparent)] [&::-webkit-scrollbar-thumb]:bg-clip-padding [&::-webkit-scrollbar-thumb:hover]:bg-muted-foreground [&::-webkit-scrollbar-track]:bg-transparent"
+        role="listbox"
+        aria-label="Choose year"
+        onKeyDown={onKeyDown}
+      >
+        {visibleYears.map((year, index) => {
+          const isSelected = year === selectedYear
+          const isCurrent = year === currentYear
+          const candidate = selectableYearDate(year)
+          return (
+            <Button
+              key={year}
+              ref={(element) => {
+                itemRefs.current[index] = element
+              }}
+              type="button"
+              role="option"
+              tabIndex={index === selectedIndex ? 0 : -1}
+              aria-selected={isSelected}
+              disabled={!candidate}
+              size="sm"
+              variant="ghost"
+              className={cn(
+                "rdp-grid_button",
+                gridButtonClassName,
+                isSelected && cn("rdp-grid_button--selected", gridButtonSelectedClassName),
+                isCurrent &&
+                  !isSelected &&
+                  cn("rdp-grid_button--current", gridButtonCurrentClassName),
+              )}
+              onClick={() => candidate && onSelect(year, candidate)}
+            >
+              {year}
+            </Button>
+          )
+        })}
+      </div>
+      {allowLater && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setLaterYears((count) => count + 25)}
+        >
+          Later years
+        </Button>
+      )}
     </div>
   )
 }
@@ -856,9 +963,8 @@ type MonthGridProps = {
   selectedYear: number
   currentMonth: number
   currentYear: number
-  startMonth?: Date
-  endMonth?: Date
-  onSelect: (monthIndex: number) => void
+  selectableMonthDate: (year: number, month: number) => Date | undefined
+  onSelect: (monthIndex: number, candidate: Date) => void
   onEscape: () => void
 }
 
@@ -869,8 +975,7 @@ function MonthGrid({
   selectedYear,
   currentMonth,
   currentYear,
-  startMonth,
-  endMonth,
+  selectableMonthDate,
   onSelect,
   onEscape,
 }: MonthGridProps) {
@@ -895,10 +1000,8 @@ function MonthGrid({
       onKeyDown={onKeyDown}
     >
       {MONTH_LABELS.map((label, monthIndex) => {
-        const candidate = new Date(year, monthIndex, 1)
-        const disabled = Boolean(
-          (startMonth && candidate < startMonth) || (endMonth && candidate > endMonth),
-        )
+        const candidate = selectableMonthDate(year, monthIndex)
+        const disabled = !candidate
         const isSelected = year === selectedYear && monthIndex === selectedMonth
         const isCurrent = year === currentYear && monthIndex === currentMonth
 
@@ -923,7 +1026,7 @@ function MonthGrid({
                 !isSelected &&
                 cn("rdp-grid_button--current", gridButtonCurrentClassName),
             )}
-            onClick={() => onSelect(monthIndex)}
+            onClick={() => candidate && onSelect(monthIndex, candidate)}
           >
             {label}
           </Button>
@@ -948,6 +1051,7 @@ type CalendarSurfaceContextValue = {
   now: Date
   startMonth?: Date
   endMonth?: Date
+  selectableMonthDate: (year: number, month: number) => Date | undefined
   numberOfMonths: number
   setPanelView: (displayIndex: number, view: PickerView) => void
   setPanelMonth: (displayIndex: number, month: Date) => void
@@ -998,15 +1102,44 @@ const CalendarMonth: CustomComponents["Month"] = ({
     context.numberOfMonths,
     displayIndex,
   )
-  const fromYear = panelBoundaries.startMonth?.getFullYear() ?? context.now.getFullYear() - 100
-  const toYear = panelBoundaries.endMonth?.getFullYear() ?? context.now.getFullYear() + 20
+  const selectablePanelMonthDate = (year: number, month: number) => {
+    const first = createCalendarDate(year, month)
+    if (
+      (panelBoundaries.startMonth && first < panelBoundaries.startMonth) ||
+      (panelBoundaries.endMonth && first > panelBoundaries.endMonth)
+    )
+      return undefined
+    return context.selectableMonthDate(year, month)
+  }
+  const defaultFromYear = context.now.getFullYear() - 100
+  const defaultToYear = context.now.getFullYear() + 20
+  const outsideDefaultWindow = panelYear < defaultFromYear || panelYear > defaultToYear
+  const fromYear =
+    panelBoundaries.startMonth?.getFullYear() ??
+    (outsideDefaultWindow ? Math.max(1, panelYear - 60) : defaultFromYear)
+  const toYear =
+    panelBoundaries.endMonth?.getFullYear() ??
+    (outsideDefaultWindow ? panelYear + 60 : defaultToYear)
   const years = Array.from({ length: toYear - fromYear + 1 }, (_, index) => fromYear + index)
-  const previousYearMonth = new Date(panelYear - 1, panelMonthIndex, 1)
-  const nextYearMonth = new Date(panelYear + 1, panelMonthIndex, 1)
-  const previousDisabled = Boolean(
-    panelBoundaries.startMonth && previousYearMonth < panelBoundaries.startMonth,
+  const previousYearMonth = createCalendarDate(panelYear - 1, panelMonthIndex)
+  const nextYearMonth = createCalendarDate(panelYear + 1, panelMonthIndex)
+  const previousDisabled =
+    panelYear <= 1 ||
+    Boolean(
+      panelBoundaries.startMonth &&
+      createCalendarDate(panelYear - 1, 11) < panelBoundaries.startMonth,
+    )
+  const nextDisabled = Boolean(
+    panelBoundaries.endMonth && createCalendarDate(panelYear + 1, 0) > panelBoundaries.endMonth,
   )
-  const nextDisabled = Boolean(panelBoundaries.endMonth && nextYearMonth > panelBoundaries.endMonth)
+  const selectableYearDate = (year: number) => {
+    for (let offset = 0; offset < 12; offset++) {
+      const month = (panelMonthIndex + offset) % 12
+      const candidate = selectablePanelMonthDate(year, month)
+      if (candidate) return candidate
+    }
+    return undefined
+  }
 
   return (
     <div
@@ -1032,13 +1165,16 @@ const CalendarMonth: CustomComponents["Month"] = ({
               years={years}
               selectedYear={panelYear}
               currentYear={context.now.getFullYear()}
+              selectableYearDate={selectableYearDate}
+              allowEarlier={!panelBoundaries.startMonth}
+              allowLater={!panelBoundaries.endMonth}
               onEscape={() => context.returnPanelToDays(displayIndex)}
-              onSelect={(year) => {
+              onSelect={(_year, candidate) => {
+                context.setPanelMonth(displayIndex, candidate)
                 if (context.granularity === "year") {
-                  context.selectDate(new Date(year, panelMonthIndex, 1))
+                  context.selectDate(candidate)
                   return
                 }
-                context.setPanelMonth(displayIndex, new Date(year, panelMonthIndex, 1))
                 context.setPanelView(displayIndex, "months")
               }}
             />
@@ -1065,15 +1201,14 @@ const CalendarMonth: CustomComponents["Month"] = ({
               selectedYear={panelYear}
               currentMonth={context.now.getMonth()}
               currentYear={context.now.getFullYear()}
-              startMonth={panelBoundaries.startMonth}
-              endMonth={panelBoundaries.endMonth}
+              selectableMonthDate={selectablePanelMonthDate}
               onEscape={() => context.setPanelView(displayIndex, "years")}
-              onSelect={(monthIndex) => {
+              onSelect={(_monthIndex, candidate) => {
+                context.setPanelMonth(displayIndex, candidate)
                 if (context.granularity === "month") {
-                  context.selectDate(new Date(panelYear, monthIndex, 1))
+                  context.selectDate(candidate)
                   return
                 }
-                context.setPanelMonth(displayIndex, new Date(panelYear, monthIndex, 1))
                 requestAnimationFrame(() => context.returnPanelToDays(displayIndex))
               }}
             />
@@ -1152,6 +1287,7 @@ function CalendarSurface({
   numberOfMonths = 1,
   calendarProps,
 }: CalendarSurfaceProps) {
+  const selectionGranularity = mode === "single" ? granularity : "day"
   const [now] = React.useState(() => new Date())
   const reducedMotion = usePrefersReducedMotion()
   const boundaries = getEffectiveBoundaries({ minDate, maxDate, startMonth, endMonth })
@@ -1171,7 +1307,8 @@ function CalendarSurface({
   })
   const [panelViews, setPanelViews] = React.useState<Record<number, PickerView>>(() => {
     const views: Record<number, PickerView> = {}
-    if (granularity !== "day") views[0] = granularity === "month" ? "months" : "years"
+    if (selectionGranularity !== "day")
+      views[0] = selectionGranularity === "month" ? "months" : "years"
     return views
   })
   const shellRef = React.useRef<HTMLDivElement>(null)
@@ -1254,13 +1391,21 @@ function CalendarSurface({
   const calendarClassNames = mergeCalendarClassNames(classNames)
   const rootClassName = cn(calendarClassNames.root, className)
   const contextValue: CalendarSurfaceContextValue = {
-    granularity,
+    granularity: selectionGranularity,
     selectDate: (date) => onSelect(date),
     enableYearMonthPicker,
     panelViews,
     now,
     startMonth: boundaries.startMonth,
     endMonth: boundaries.endMonth,
+    selectableMonthDate: (year, month) =>
+      selectableDateInMonth(
+        year,
+        month,
+        boundaries.startMonth,
+        boundaries.endMonth,
+        disabledMatchers,
+      ),
     numberOfMonths: monthCount,
     setPanelView,
     setPanelMonth,
@@ -1292,20 +1437,35 @@ function CalendarSurface({
     },
   }
 
+  function showSelectedDay(selectedDay: Date) {
+    const firstVisible = normalizeMonth(displayMonth)
+    const lastVisible = addMonths(firstVisible, monthCount - 1)
+    const selectedMonth = normalizeMonth(selectedDay)
+    if (selectedMonth < firstVisible || selectedMonth > lastVisible) {
+      setDisplayMonth(selectedMonth)
+    }
+  }
+
   const daysView =
     mode === "single" ? (
       <DayPicker
         {...commonDayPickerProps}
         mode="single"
         selected={selection as Date | undefined}
-        onSelect={(date) => onSelect(date)}
+        onSelect={(date, selectedDay) => {
+          showSelectedDay(selectedDay)
+          onSelect(date)
+        }}
       />
     ) : mode === "multiple" ? (
       <DayPicker
         {...commonDayPickerProps}
         mode="multiple"
         selected={selection as Date[] | undefined}
-        onSelect={(dates) => onSelect(dates)}
+        onSelect={(dates, selectedDay) => {
+          showSelectedDay(selectedDay)
+          onSelect(dates)
+        }}
       />
     ) : (
       <DayPicker
@@ -1313,7 +1473,10 @@ function CalendarSurface({
         mode="range"
         resetOnSelect
         selected={selection as DateRange | undefined}
-        onSelect={(range) => onSelect(range)}
+        onSelect={(range, selectedDay) => {
+          showSelectedDay(selectedDay)
+          onSelect(range)
+        }}
       />
     )
 
@@ -1373,14 +1536,25 @@ type DatePickerPresetsProps = {
   value?: DateRangeValue
   onValueChange: (range: DateRangeValue) => void
   className?: string
-}
+} & Pick<
+  SharedPickerProps,
+  "disabled" | "minDate" | "maxDate" | "disabledDates" | "startMonth" | "endMonth"
+>
 
 export function DatePickerPresets({
   presets = defaultDateRangePresets,
   value,
   onValueChange,
   className,
+  disabled = false,
+  minDate,
+  maxDate,
+  disabledDates,
+  startMonth,
+  endMonth,
 }: DatePickerPresetsProps) {
+  const boundaries = getEffectiveBoundaries({ minDate, maxDate, startMonth, endMonth })
+  const disabledMatchers = getDisabledMatchers(disabled, disabledDates, minDate, maxDate)
   return (
     <div
       className={cn(
@@ -1392,6 +1566,14 @@ export function DatePickerPresets({
     >
       {presets.map((preset) => {
         const presetValue = preset.getValue()
+        const presetDisabled =
+          disabled ||
+          !isSelectableRange(
+            presetValue,
+            disabledMatchers,
+            boundaries.startMonth,
+            boundaries.endMonth,
+          )
         return (
           <Button
             key={preset.label}
@@ -1400,7 +1582,10 @@ export function DatePickerPresets({
             size="sm"
             className="rdp-preset_button w-full justify-start border-0 shadow-none aria-pressed:bg-muted aria-pressed:font-semibold aria-pressed:text-foreground max-[42rem]:w-auto max-[42rem]:flex-none"
             aria-pressed={isSameRange(value, presetValue)}
-            onClick={() => onValueChange(preset.getValue())}
+            disabled={presetDisabled}
+            onClick={() => {
+              if (!presetDisabled) onValueChange(presetValue)
+            }}
           >
             {preset.label}
           </Button>
@@ -1428,7 +1613,7 @@ function DateRangePickerFooter({
         variant="ghost"
         size="sm"
         onClick={onClear}
-        disabled={!value?.from}
+        disabled={!value?.from && !value?.to}
         aria-label="Clear date range"
       >
         Clear
@@ -1447,7 +1632,7 @@ function DateRangePickerFooter({
           type="button"
           size="sm"
           onClick={onApply}
-          disabled={Boolean(value?.from && !value?.to)}
+          disabled={Boolean(value?.from) !== Boolean(value?.to)}
           aria-label="Apply date range"
         >
           Apply
@@ -1479,7 +1664,17 @@ export function DateRangePicker({
       data-with-presets={showPresets || undefined}
     >
       {showPresets ? (
-        <DatePickerPresets presets={presets} value={value} onValueChange={setValue} />
+        <DatePickerPresets
+          presets={presets}
+          value={value}
+          onValueChange={setValue}
+          disabled={props.disabled}
+          minDate={props.minDate}
+          maxDate={props.maxDate}
+          disabledDates={props.disabledDates}
+          startMonth={props.startMonth}
+          endMonth={props.endMonth}
+        />
       ) : null}
       <div className="rdp-range_picker_main flex min-w-0 flex-col items-stretch overflow-x-auto overscroll-x-contain bg-popover *:[.rdp-shell]:flex-none">
         <CalendarSurface
@@ -1514,6 +1709,7 @@ function DatePickerTrigger({
   placeholder,
   ariaLabel,
   disabled,
+  invalid,
   clearable,
   size,
   triggerClassName,
@@ -1525,6 +1721,7 @@ function DatePickerTrigger({
   placeholder: string
   ariaLabel: string
   disabled: boolean
+  invalid?: boolean
   clearable: boolean
   size: DatePickerSize
   triggerClassName?: string
@@ -1566,6 +1763,7 @@ function DatePickerTrigger({
             type="button"
             className="rdp-input_trigger rdp-input-trigger absolute inset-0 z-1 w-full min-w-0 cursor-pointer rounded-[inherit] border-0 bg-transparent p-0 outline-none group-data-[disabled=true]/rdp-input:cursor-not-allowed"
             aria-label={ariaLabel}
+            aria-invalid={invalid || undefined}
           />
         }
       />
@@ -1621,6 +1819,7 @@ export function DatePickerInput({
   displayFormat,
   placeholder = "Select date",
   disabled = false,
+  invalid = false,
   size = "md",
   closeOnSelect = true,
   clearable = true,
@@ -1652,6 +1851,7 @@ export function DatePickerInput({
           placeholder={placeholder}
           ariaLabel={triggerAriaLabel}
           disabled={disabled}
+          invalid={invalid}
           clearable={clearable}
           size={size}
           triggerClassName={triggerClassName}
@@ -1718,6 +1918,7 @@ export function DateRangePickerInput({
   const [value, setValue] = useControllableValue(controlledValue, defaultValue, onValueChange)
   const [draft, setDraft] = React.useState<DateRangeValue | undefined>(value)
   const [open, setOpen] = useControllableOpen(controlledOpen, defaultOpen, onOpenChange)
+  const wasOpen = React.useRef(open)
   const controlId = React.useId()
   const displayedRange = open ? draft : value
   const formattedRange = formatDateRangeValue(displayedRange, {
@@ -1735,20 +1936,19 @@ export function DateRangePickerInput({
   }. ${endLabel}: ${formattedEnd || endPlaceholder}`
 
   React.useEffect(() => {
-    if (!open) setDraft(value)
+    if (!open || !wasOpen.current) setDraft(value)
+    wasOpen.current = open
   }, [open, value])
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) setDraft(value)
-    if (!nextOpen) setDraft(value)
+    if (nextOpen !== open) setDraft(value)
     setOpen(nextOpen)
   }
 
   const handleDraftChange = (nextRange: DateRangeValue | undefined) => {
     setDraft(nextRange)
-    if (!showFooter) setValue(nextRange)
+    if (!showFooter || (closeOnSelect && isCompleteRange(nextRange))) setValue(nextRange)
     if (closeOnSelect && isCompleteRange(nextRange)) {
-      setValue(nextRange)
       setOpen(false)
     }
   }
