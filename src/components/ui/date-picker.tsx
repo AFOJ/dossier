@@ -319,6 +319,7 @@ export type DatePickerInputProps = Omit<SingleDatePickerProps, "className" | "mo
   triggerClassName?: string
   popoverClassName?: string
   clearable?: boolean
+  hasClearableValue?: boolean
   invalid?: boolean
   closeOnSelect?: boolean
   open?: boolean
@@ -1711,6 +1712,7 @@ function DatePickerTrigger({
   disabled,
   invalid,
   clearable,
+  hasClearableValue,
   size,
   triggerClassName,
   onClear,
@@ -1723,12 +1725,13 @@ function DatePickerTrigger({
   disabled: boolean
   invalid?: boolean
   clearable: boolean
+  hasClearableValue?: boolean
   size: DatePickerSize
   triggerClassName?: string
   onClear: () => void
   clearLabel: string
 }) {
-  const hasValue = Boolean(value)
+  const hasValue = Boolean(value) || hasClearableValue
 
   return (
     <div
@@ -1823,6 +1826,7 @@ export function DatePickerInput({
   size = "md",
   closeOnSelect = true,
   clearable = true,
+  hasClearableValue = false,
   open: controlledOpen,
   defaultOpen = false,
   onOpenChange,
@@ -1853,6 +1857,7 @@ export function DatePickerInput({
           disabled={disabled}
           invalid={invalid}
           clearable={clearable}
+          hasClearableValue={hasClearableValue}
           size={size}
           triggerClassName={triggerClassName}
           clearLabel="Clear date"

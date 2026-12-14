@@ -772,6 +772,49 @@ describe("useCreateResumeForm", () => {
       expect(createResume).toHaveBeenCalled()
     })
 
+    it.each([
+      ["company", "2022", "2021-12"],
+      ["role", "January 2022", "2021"],
+    ])("rejects an earlier end year for a %s", async (target, start, end) => {
+      const { result } = renderHook(() => useCreateResumeForm())
+      act(() => {
+        result.current.form.setValue("title", "My Resume")
+        result.current.addSection("experience")
+        result.current.updateSection(0, {
+          type: "experience",
+          title: "Experience",
+          companies: [
+            {
+              company_name: "Spotify",
+              start_date: target === "company" ? start : "2020",
+              end_date: target === "company" ? end : "2024",
+              roles: [
+                {
+                  job_title: "Dev",
+                  bullets: [],
+                  start_date: target === "role" ? start : "2020",
+                  end_date: target === "role" ? end : "2024",
+                },
+              ],
+            },
+          ],
+        })
+      })
+
+      await act(async () => {
+        await result.current.onSubmit()
+      })
+
+      expect(createResume).not.toHaveBeenCalled()
+      const path =
+        target === "company"
+          ? "sections.0.companies.0.end_date"
+          : "sections.0.companies.0.roles.0.end_date"
+      expect(
+        result.current.form.getFieldState(path, result.current.form.formState).error?.message,
+      ).toBe("End date cannot be before start date")
+    })
+
     it("allows a fully valid resume through", async () => {
       vi.mocked(createResume).mockResolvedValueOnce("ok")
 

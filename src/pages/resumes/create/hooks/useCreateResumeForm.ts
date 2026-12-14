@@ -24,6 +24,13 @@ import {
 
 const isMonthValue = (value: string) => parseMonth(value) !== undefined
 const isMonthOrYear = (value: string) => /^\d{4}$/.test(value.trim()) || isMonthValue(value)
+const endDatePrecedesStart = (start: string, end: string) => {
+  const startMonth = parseMonth(start)
+  const endMonth = parseMonth(end)
+  return startMonth && endMonth
+    ? endMonth < startMonth
+    : (endMonth?.slice(0, 4) ?? end.trim()) < (startMonth?.slice(0, 4) ?? start.trim())
+}
 
 export const resumeFormSchema = z
   .object({
@@ -218,9 +225,9 @@ export const resumeFormSchema = z
 
             if (
               company.end_date !== undefined &&
-              isMonthValue(company.end_date) &&
-              isMonthValue(company.start_date) &&
-              parseMonth(company.end_date)! < parseMonth(company.start_date)!
+              isMonthOrYear(company.end_date) &&
+              isMonthOrYear(company.start_date) &&
+              endDatePrecedesStart(company.start_date, company.end_date)
             ) {
               addSectionIssue(
                 sectionIndex,
@@ -274,9 +281,9 @@ export const resumeFormSchema = z
                 hasValidEnd &&
                 role.end_date !== undefined &&
                 role.start_date !== undefined &&
-                isMonthValue(role.start_date) &&
-                isMonthValue(role.end_date) &&
-                parseMonth(role.end_date)! < parseMonth(role.start_date)!
+                isMonthOrYear(role.start_date) &&
+                isMonthOrYear(role.end_date) &&
+                endDatePrecedesStart(role.start_date, role.end_date)
               ) {
                 addSectionIssue(
                   sectionIndex,

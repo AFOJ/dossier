@@ -17,6 +17,22 @@ describe("MonthInput", () => {
     expect(screen.getByRole("button", { name: "Change End date: 2019" })).toBeInTheDocument()
   })
 
+  it("lets an unrecognised saved date be cleared", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <MonthInput id="date" label="Start date" value="Summer 2024" onChange={onChange} />,
+    )
+
+    expect(screen.getByText(/Saved date: Summer 2024/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Clear date" }))
+    expect(onChange).toHaveBeenCalledWith("")
+    expect(screen.getByText(/Saved date: Summer 2024/)).toBeInTheDocument()
+
+    rerender(<MonthInput id="date" label="Start date" value="" onChange={onChange} />)
+    expect(screen.queryByText(/Saved date: Summer 2024/)).not.toBeInTheDocument()
+  })
+
   it("chooses a month from the calendar", async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

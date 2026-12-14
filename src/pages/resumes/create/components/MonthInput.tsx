@@ -58,6 +58,7 @@ export function MonthInput({
         disabled={disabled}
         invalid={Boolean(error)}
         clearable
+        hasClearableValue={Boolean(legacy)}
         triggerClassName="w-full"
         calendarProps={{ "aria-label": label }}
       />
