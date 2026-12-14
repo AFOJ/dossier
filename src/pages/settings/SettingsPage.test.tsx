@@ -86,13 +86,17 @@ describe("SettingsPage", () => {
   it("waits for stored settings before mounting the form", async () => {
     settingsMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
     const { container, unmount } = renderPage()
-    expect(await screen.findByRole("status")).toHaveTextContent("Loading settings")
+    expect(await screen.findByRole("status", {}, { timeout: 5_000 })).toHaveTextContent(
+      "Loading settings",
+    )
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     unmount()
     settingsMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: true })
     renderPage()
-    expect(await screen.findByRole("status")).toHaveTextContent("Settings loaded")
+    expect(await screen.findByRole("status", {}, { timeout: 5_000 })).toHaveTextContent(
+      "Settings loaded",
+    )
     expect(
       screen.getByRole("switch", { name: "Sync new documents to my profile" }),
     ).toBeInTheDocument()

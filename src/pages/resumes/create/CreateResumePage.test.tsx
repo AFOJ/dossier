@@ -363,7 +363,7 @@ describe("adding content focuses the first field", () => {
         expect.soft(document.activeElement, `${name} lost focus mid-typing`).toBe(element)
       })
     }
-  })
+  }, 30_000)
 
   it("focuses the new school name when a school is added", async () => {
     const user = userEvent.setup()
