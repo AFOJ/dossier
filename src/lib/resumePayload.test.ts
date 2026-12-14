@@ -3,6 +3,7 @@ import type { Resume } from "@/db/db"
 import { upsertProfile } from "@/db/profile"
 import { db } from "@/db/db"
 import { toResumePayload } from "@/lib/resumePayload"
+import { upsertSettings } from "@/db/settings"
 
 function makeResume(overrides: Partial<Resume> = {}): Resume {
   return {
@@ -20,9 +21,42 @@ function makeResume(overrides: Partial<Resume> = {}): Resume {
 
 beforeEach(async () => {
   await db.profiles.clear()
+  await db.settings.clear()
 })
 
 describe("toResumePayload", () => {
+  it("uses education's own date format without losing the saved month", async () => {
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+    const resume = makeResume({
+      sections: [
+        {
+          type: "education",
+          title: "Education",
+          date_format: "year",
+          institutions: [
+            {
+              name: "School",
+              degree: "Degree",
+              location: "",
+              start_date: "2020-05",
+              end_date: "2024-06",
+            },
+          ],
+        },
+        {
+          type: "projects",
+          title: "Projects",
+          projects: [{ name: "Project", technologies: [], bullets: [], start_date: "2020-09" }],
+        },
+      ],
+    })
+    const payload = await toResumePayload(resume)
+    expect(payload.sections[0]).toMatchObject({
+      institutions: [{ start_date: "2020", end_date: "2024" }],
+    })
+    expect(payload.sections[1]).toMatchObject({ projects: [{ start_date: "Sep 2020" }] })
+    expect(resume.sections[0]).toMatchObject({ institutions: [{ start_date: "2020-05" }] })
+  })
   it("strips local-only fields and trims the title", async () => {
     const payload = await toResumePayload(makeResume())
 

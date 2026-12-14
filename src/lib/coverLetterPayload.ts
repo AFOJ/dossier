@@ -1,4 +1,5 @@
 import { getProfile } from "@/db/profile"
+import { getSettings } from "@/db/settings"
 import type { CoverLetter } from "@/db/db"
 import { formatCoverLetterDate } from "@/lib/coverLetterDate"
 
@@ -34,7 +35,10 @@ export async function toCoverLetterPayload(letter: CoverLetter): Promise<CoverLe
     contact: toContactPayload(contact),
   }
 
-  const date = formatCoverLetterDate(letter.date)
+  const date = formatCoverLetterDate(
+    letter.date,
+    (await getSettings()).documents.coverLetterDateFormat,
+  )
   if (date) {
     payload.date = date
   }

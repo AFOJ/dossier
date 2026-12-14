@@ -28,11 +28,14 @@ export function isValidCoverLetterDate(value: string): boolean {
 
 /**
  * Formats a stored yyyy-mm-dd cover letter date for the processing
- * backend, which renders the string verbatim. Uses the viewer's locale
+ * backend, which renders the string verbatim. Uses a fixed English format
  * (e.g. "17 September 2026"). Returns undefined for blank/invalid input
  * so the payload key is omitted and old behaviour is preserved.
  */
-export function formatCoverLetterDate(value: string | null | undefined): string | undefined {
+export function formatCoverLetterDate(
+  value: string | null | undefined,
+  format: "short" | "long" = "long",
+): string | undefined {
   if (!value || value.trim() === "") {
     return undefined
   }
@@ -42,9 +45,10 @@ export function formatCoverLetterDate(value: string | null | undefined): string 
     return undefined
   }
 
-  return parsed.toLocaleDateString(undefined, {
+  const formatted = parsed.toLocaleDateString("en-GB", {
     day: "numeric",
-    month: "long",
+    month: format,
     year: "numeric",
   })
+  return format === "short" ? formatted.replace("Sept", "Sep") : formatted
 }

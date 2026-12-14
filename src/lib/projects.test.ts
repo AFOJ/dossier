@@ -29,10 +29,10 @@ describe("projects integration", () => {
           ...section,
           projects: [
             { ...project },
-            { ...project, start_date: " Summer 2024 ", end_date: "Present" },
+            { ...project, start_date: "2024-06", end_date: "Present" },
             { ...project, end_date: "Present" },
             { ...project, start_date: "2024", end_date: "In progress" },
-            { ...project, end_date: " 03-2025 " },
+            { ...project, end_date: "2025-03" },
           ],
         },
       ],
@@ -42,10 +42,10 @@ describe("projects integration", () => {
     const payload = JSON.parse(JSON.stringify(await toResumePayload(resume)))
     expect(payload.sections[0].projects).toEqual([
       { ...project },
-      { ...project, start_date: "Summer 2024", end_date: "Present" },
+      { ...project, start_date: "June 2024", end_date: "Present" },
       { ...project, end_date: "In progress" },
-      { ...project, start_date: "2024", end_date: "Present" },
-      { ...project, end_date: "03-2025" },
+      { ...project, start_date: "January 2024", end_date: "Present" },
+      { ...project, end_date: "March 2025" },
     ])
   })
 

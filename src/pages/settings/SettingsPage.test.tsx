@@ -116,6 +116,21 @@ describe("SettingsPage", () => {
     expect(screen.getAllByRole("button", { name: "Save changes" })).toHaveLength(1)
   })
 
+  it("saves date display choices under Documents", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole("combobox", { name: "Resume date default" }))
+    await user.click(screen.getByRole("option", { name: "YYYY" }))
+    await user.click(screen.getByRole("combobox", { name: "Cover letter date" }))
+    await user.click(screen.getByRole("option", { name: "D Mon YYYY" }))
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled())
+    expect((await getSettings()).documents).toMatchObject({
+      resumeDateFormat: "year",
+      coverLetterDateFormat: "short",
+    })
+  })
+
   it("retains edits across tabs, saves grouped values and reverts to the saved state", async () => {
     const user = userEvent.setup()
     renderPage()
@@ -232,6 +247,8 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled())
     expect((await getSettings()).documents).toEqual({
+      resumeDateFormat: "long",
+      coverLetterDateFormat: "long",
       defaultSyncProfile: true,
       defaultResumeTitleFormat: "",
       defaultCoverLetterTitleFormat: "{profile.role} Application",
