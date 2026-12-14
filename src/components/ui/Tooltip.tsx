@@ -14,7 +14,7 @@ export function Tooltip(props: Readonly<TooltipProps>) {
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner sideOffset={6} className="z-50">
-          <BaseTooltip.Popup className="rounded-md bg-gray-900 px-2 py-1 text-xs font-medium text-white shadow-sm">
+          <BaseTooltip.Popup className="select-text rounded-md bg-gray-900 px-2 py-1 text-xs font-medium text-white shadow-sm selection:bg-white selection:text-gray-900">
             {content}
           </BaseTooltip.Popup>
         </BaseTooltip.Positioner>

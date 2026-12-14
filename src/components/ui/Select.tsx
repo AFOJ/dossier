@@ -9,13 +9,26 @@ type SelectOption<T extends string | number> = {
 
 type SelectProps<T extends string | number> = {
   "aria-label": string
+  "aria-labelledby"?: string
+  id?: string
+  className?: string
+  disabled?: boolean
   options: readonly SelectOption<T>[]
   value: T
   onValueChange: (value: T) => void
 }
 
 export function Select<T extends string | number>(props: Readonly<SelectProps<T>>) {
-  const { "aria-label": ariaLabel, options, value, onValueChange } = props
+  const {
+    "aria-label": ariaLabel,
+    "aria-labelledby": labelledBy,
+    id,
+    className,
+    disabled,
+    options,
+    value,
+    onValueChange,
+  } = props
 
   return (
     <BaseSelect.Root
@@ -27,10 +40,15 @@ export function Select<T extends string | number>(props: Readonly<SelectProps<T>
       }}
     >
       <BaseSelect.Trigger
+        id={id}
         aria-label={ariaLabel}
-        className="flex items-center gap-1 rounded-[10px] border border-gray-400/40 bg-white px-2 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-gray-600"
+        aria-labelledby={labelledBy}
+        disabled={disabled}
+        className={`flex min-h-10 items-center justify-between gap-2 rounded-[10px] border border-gray-400/40 bg-white px-3 py-2 text-sm font-medium text-gray-900 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-gray-600 disabled:opacity-50 ${className ?? ""}`}
       >
-        <BaseSelect.Value>{value}</BaseSelect.Value>
+        <BaseSelect.Value>
+          {options.find((option) => option.value === value)?.label ?? String(value)}
+        </BaseSelect.Value>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Positioner sideOffset={6}>
