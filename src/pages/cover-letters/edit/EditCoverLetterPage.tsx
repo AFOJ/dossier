@@ -11,6 +11,7 @@ import {
   Heading1,
   Input,
   Subheading,
+  Tooltip,
 } from "@/components/ui"
 import { usePageTitle } from "@/hooks/usePageTitle"
 import useProtectedRouteData from "@/hooks/useProtectedRouteData"
@@ -18,6 +19,7 @@ import { useUnsavedChangesWarning } from "@/hooks/useUnsavedChangesWarning"
 import { TagCombobox } from "@/components/tags"
 import type { CoverLetter, Profile } from "@/db/db"
 import { CoverLetterSyncCard } from "@/pages/cover-letters/create/components/CoverLetterSyncCard"
+import { CoverLetterDateInput } from "@/pages/cover-letters/create/components/CoverLetterDateInput"
 import { useEditCoverLetterForm } from "@/pages/cover-letters/edit/hooks/useEditCoverLetterForm"
 
 export default function EditCoverLetterPage() {
@@ -111,7 +113,22 @@ function EditCoverLetterForm({
             description="Leave empty to omit the date."
             error={form.formState.errors.date?.message}
           >
-            <Input id="cover-letter-date" type="date" {...form.register("date")} />
+            <Controller
+              control={form.control}
+              name="date"
+              render={({ field }) => (
+                <CoverLetterDateInput value={field.value} onChange={field.onChange} />
+              )}
+            />
+            <Tooltip content="Change the cover letter date format in Settings → Documents.">
+              <button
+                type="button"
+                aria-label="Date format information"
+                className="mt-1 text-xs underline"
+              >
+                Date display ⓘ
+              </button>
+            </Tooltip>
           </Field>
 
           <Field
