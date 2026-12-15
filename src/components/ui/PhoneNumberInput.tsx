@@ -1,0 +1,191 @@
+import { forwardRef } from "react"
+import { Combobox } from "@base-ui/react/combobox"
+import PhoneInput, {
+  getCountryCallingCode,
+  isSupportedCountry,
+  type Country,
+} from "react-phone-number-input"
+import { parseInternationalPhone } from "@/lib/phoneNumber"
+import { cn } from "@/utils"
+
+type PhoneNumberInputProps = {
+  id: string
+  value: string
+  onChange: (value: string) => void
+  onBlur?: () => void
+  disabled?: boolean
+  invalid?: boolean
+}
+
+type CountryOption = { value?: Country; label: string }
+
+function flag(country: Country): string {
+  return String.fromCodePoint(...[...country].map((letter) => letter.charCodeAt(0) + 127397))
+}
+
+function CountryCodeSelect({
+  value,
+  onChange,
+  options,
+  disabled,
+}: {
+  value?: Country
+  onChange: (country?: Country) => void
+  options: CountryOption[]
+  disabled?: boolean
+}) {
+  const code = value ? `+${getCountryCallingCode(value)}` : "+"
+  const countries = options.flatMap((option) =>
+    option.value
+      ? [
+          {
+            value: option.value,
+            label: option.label,
+            callingCode: `+${getCountryCallingCode(option.value)}`,
+          },
+        ]
+      : [],
+  )
+  const selected = countries.find((country) => country.value === value) ?? null
+
+  return (
+    <Combobox.Root
+      items={countries}
+      value={selected}
+      onValueChange={(country) => {
+        if (country?.value) onChange(country.value)
+      }}
+      itemToStringLabel={(country) => `${country.label} ${country.callingCode} ${country.value}`}
+      isItemEqualToValue={(first, second) => first.value === second.value}
+    >
+      <Combobox.Trigger
+        type="button"
+        aria-label="Country calling code"
+        disabled={disabled}
+        className="flex min-h-[42px] min-w-[98px] shrink-0 items-center justify-center gap-1.5 border-r border-gray-300 px-2.5 text-sm font-medium leading-none text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span aria-hidden="true" className="text-base leading-none">
+          {value ? flag(value) : "🌐"}
+        </span>
+        <span className="tabular-nums">{code}</span>
+        <span
+          aria-hidden="true"
+          className="ms-0.5 size-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-gray-500"
+        />
+      </Combobox.Trigger>
+      <Combobox.Portal>
+        <Combobox.Positioner align="start" sideOffset={5} className="z-50">
+          <Combobox.Popup
+            aria-label="Choose country"
+            className="w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[10px] border border-gray-200 bg-white p-1 shadow-lg"
+          >
+            <Combobox.Input
+              aria-label="Search countries"
+              placeholder="Search country or code"
+              className="min-h-10 w-full rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-gray-400"
+            />
+            <Combobox.Empty className="px-3 py-2 text-sm text-gray-600">
+              No countries found.
+            </Combobox.Empty>
+            <Combobox.List className="max-h-64 overflow-y-auto py-1">
+              {(country: (typeof countries)[number]) => (
+                <Combobox.Item
+                  key={country.value}
+                  value={country}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-gray-900 outline-none data-highlighted:bg-gray-100"
+                >
+                  <span aria-hidden="true" className="text-base leading-none">
+                    {flag(country.value)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{country.label}</span>
+                  <span className="shrink-0 tabular-nums text-gray-600">{country.callingCode}</span>
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox.Positioner>
+      </Combobox.Portal>
+    </Combobox.Root>
+  )
+}
+
+const NumberField = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...props }, ref) => (
+    <input
+      {...props}
+      ref={ref}
+      className={cn(
+        "h-[42px] min-w-0 flex-1 bg-transparent px-3 py-2 text-base leading-normal text-gray-900 outline-none placeholder:text-gray-500",
+        className,
+      )}
+    />
+  ),
+)
+
+function defaultCountry(): Country {
+  const region = navigator.language.split("-")[1]?.toUpperCase()
+  return region && isSupportedCountry(region) ? region : "GB"
+}
+
+export function PhoneNumberInput({
+  id,
+  value,
+  onChange,
+  onBlur,
+  disabled,
+  invalid,
+}: Readonly<PhoneNumberInputProps>) {
+  const parsed = parseInternationalPhone(value)
+  const internationalDigits = /^\+\d*$/.test(value.trim())
+  const legacy = Boolean(value.trim()) && !parsed && !internationalDigits
+
+  if (legacy) {
+    return (
+      <div>
+        <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-gray-300 bg-white px-2">
+          <input
+            id={id}
+            type="tel"
+            value={value}
+            readOnly
+            aria-invalid={invalid || undefined}
+            className="min-w-0 flex-1 bg-transparent px-1 text-base text-gray-900 outline-none"
+          />
+          <button
+            type="button"
+            className="shrink-0 rounded px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600"
+            onClick={() => onChange("")}
+            disabled={disabled}
+          >
+            Replace
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-gray-600">
+          Saved number. Replace it to add a country code.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <PhoneInput
+      id={id}
+      type="tel"
+      autoComplete="tel"
+      placeholder="Phone number"
+      defaultCountry={defaultCountry()}
+      addInternationalOption={false}
+      countrySelectComponent={CountryCodeSelect}
+      inputComponent={NumberField}
+      className={cn(
+        "flex min-h-[42px] w-full items-center rounded-[10px] border border-gray-300 bg-white hover:border-gray-400 focus-within:border-gray-600 focus-within:ring-1 focus-within:ring-gray-600",
+        invalid && "border-red-500",
+      )}
+      value={parsed ?? (internationalDigits ? value : undefined)}
+      onChange={(number) => onChange(number ?? "")}
+      onBlur={onBlur}
+      disabled={disabled}
+      aria-invalid={invalid || undefined}
+    />
+  )
+}

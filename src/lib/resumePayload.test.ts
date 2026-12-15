@@ -25,6 +25,23 @@ beforeEach(async () => {
 })
 
 describe("toResumePayload", () => {
+  it("spaces a stored international phone number for the PDF", async () => {
+    const payload = await toResumePayload(
+      makeResume({
+        syncProfile: false,
+        contact: {
+          full_name: "Jane Doe",
+          role: null,
+          email: null,
+          phone: "+447700900123",
+          location: null,
+          links: [],
+        },
+      }),
+    )
+    expect(payload.contact?.phone).toBe("+44 7700 900123")
+  })
+
   it("uses education's own date format without losing the saved month", async () => {
     await upsertSettings({ documents: { resumeDateFormat: "short" } })
     const resume = makeResume({

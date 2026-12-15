@@ -19,6 +19,21 @@ function buildLetter(overrides: Partial<CoverLetter> = {}): CoverLetter {
 }
 
 describe("toCoverLetterPayload date", () => {
+  it("spaces a stored international phone number for the PDF", async () => {
+    const payload = await toCoverLetterPayload(
+      buildLetter({
+        contact: {
+          full_name: "Jane Doe",
+          role: null,
+          email: null,
+          phone: "+447700900123",
+          location: null,
+        },
+      }),
+    )
+    expect(payload.contact?.phone).toBe("+44 7700 900123")
+  })
+
   it("includes the formatted date when set", async () => {
     const payload = await toCoverLetterPayload(buildLetter({ date: "2026-09-17" }))
 

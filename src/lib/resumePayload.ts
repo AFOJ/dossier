@@ -6,6 +6,7 @@ import {
   type ResumeDateFormat,
 } from "@/lib/documentDates"
 import { getProfile } from "@/db/profile"
+import { formatPhoneForDocument } from "@/lib/phoneNumber"
 import type {
   ExperienceCompanyRoleBullet,
   ResumeSection,
@@ -127,7 +128,7 @@ function toContactPayload(contact: Resume["contact"]): ResumePayloadContact | un
     payload.email = email
   }
   if (phone) {
-    payload.phone = phone
+    payload.phone = formatPhoneForDocument(phone)
   }
   if (location) {
     payload.location = location

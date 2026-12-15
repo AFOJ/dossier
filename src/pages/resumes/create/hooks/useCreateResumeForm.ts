@@ -11,6 +11,7 @@ import { createResume } from "@/db/resume"
 import { DEFAULT_SETTINGS, type Settings } from "@/db/settings"
 import { renderTitle } from "@/lib/titleFormat"
 import { parseMonth } from "@/lib/documentDates"
+import { isAcceptablePhoneNumber } from "@/lib/phoneNumber"
 
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 
@@ -40,7 +41,7 @@ export const resumeFormSchema = z
     fullName: z.string().optional(),
     jobTitle: z.string().optional(),
     location: z.string().optional(),
-    phone: z.string().optional(),
+    phone: z.string().refine(isAcceptablePhoneNumber, "Enter a complete phone number").optional(),
     email: z.string().optional(),
     socials: z.array(
       z.object({

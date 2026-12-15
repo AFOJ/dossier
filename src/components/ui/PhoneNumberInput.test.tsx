@@ -1,0 +1,90 @@
+import { useState } from "react"
+import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { describe, expect, it, vi } from "vitest"
+import { PhoneNumberInput } from "./PhoneNumberInput"
+import { isAcceptablePhoneNumber } from "@/lib/phoneNumber"
+
+function EditablePhone() {
+  const [value, setValue] = useState("")
+  return (
+    <>
+      <PhoneNumberInput id="phone" value={value} onChange={setValue} />
+      <output data-testid="stored">{value}</output>
+    </>
+  )
+}
+
+async function chooseCountry(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("combobox", { name: "Country calling code" }))
+  await user.type(screen.getByRole("combobox", { name: "Search countries" }), name)
+  await user.click(screen.getByRole("option", { name: new RegExp(name) }))
+}
+
+describe("PhoneNumberInput", () => {
+  it("stores a country-coded number while spacing the local entry", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "United Kingdom")
+    await user.type(screen.getByRole("textbox"), "07700900123")
+
+    expect(screen.getByRole("textbox")).toHaveValue("07700 900123")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+447700900123")
+  })
+
+  it("uses the selected country code for a different national format", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "United States")
+    await user.type(screen.getByRole("textbox"), "2133734253")
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+1")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+12133734253")
+  })
+
+  it("finds a country by its calling code", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await user.click(screen.getByRole("combobox", { name: "Country calling code" }))
+    await user.type(screen.getByRole("combobox", { name: "Search countries" }), "260")
+    await user.click(screen.getByRole("option", { name: /Zambia/ }))
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+260")
+  })
+
+  it("keeps the entered digits when the country changes", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "United Kingdom")
+    await user.type(screen.getByRole("textbox"), "07700900123")
+    const enteredDigits = (screen.getByRole("textbox") as HTMLInputElement).value.replace(/\D/g, "")
+    expect(isAcceptablePhoneNumber(screen.getByTestId("stored").textContent ?? "")).toBe(true)
+    await chooseCountry(user, "United States")
+
+    expect((screen.getByRole("textbox") as HTMLInputElement).value.replace(/\D/g, "")).toBe(
+      enteredDigits,
+    )
+    expect(isAcceptablePhoneNumber(screen.getByTestId("stored").textContent ?? "")).toBe(false)
+  })
+
+  it("preserves an unrecognised saved number until it is replaced", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(
+      <PhoneNumberInput id="phone" value="555-0100" onChange={onChange} />,
+    )
+
+    expect(screen.getByRole("textbox")).toHaveValue("555-0100")
+    expect(screen.getByText(/Saved number/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Replace" }))
+    expect(onChange).toHaveBeenCalledWith("")
+
+    rerender(<PhoneNumberInput id="phone" value="" onChange={onChange} />)
+    expect(screen.queryByText(/Saved number/)).not.toBeInTheDocument()
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toBeInTheDocument()
+  })
+})

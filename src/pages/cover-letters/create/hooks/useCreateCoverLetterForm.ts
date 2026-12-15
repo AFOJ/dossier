@@ -12,6 +12,7 @@ import { isValidCoverLetterDate } from "@/lib/coverLetterDate"
 import { DEFAULT_SETTINGS, type Settings } from "@/db/settings"
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 import { renderTitle } from "@/lib/titleFormat"
+import { isAcceptablePhoneNumber } from "@/lib/phoneNumber"
 
 export const coverLetterFormSchema = z
   .object({
@@ -24,7 +25,7 @@ export const coverLetterFormSchema = z
     fullName: z.string().optional(),
     jobTitle: z.string().optional(),
     location: z.string().optional(),
-    phone: z.string().optional(),
+    phone: z.string().refine(isAcceptablePhoneNumber, "Enter a complete phone number").optional(),
     email: z.string().optional(),
   })
   .superRefine((data, ctx) => {

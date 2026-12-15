@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { useFormContext } from "react-hook-form"
+import { isAcceptablePhoneNumber } from "@/lib/phoneNumber"
 
 export const profileSchema = z.object({
   fullName: z
@@ -8,7 +9,7 @@ export const profileSchema = z.object({
     .min(2, "Full name must be at least 2 characters"),
   location: z.string().optional(),
   jobTitle: z.string().optional(),
-  phone: z.string().optional(),
+  phone: z.string().refine(isAcceptablePhoneNumber, "Enter a complete phone number").optional(),
   email: z.email("Invalid email address").or(z.literal("")),
   socials: z.array(
     z.object({
