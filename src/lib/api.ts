@@ -17,13 +17,23 @@ import type { ResumePayload } from "@/lib/resumePayload"
 import type { CoverLetterPayload } from "@/lib/coverLetterPayload"
 
 const DEFAULT_API_BASE_URL = "http://localhost:3000/"
+const ERROR_MESSAGES = {
+  NETWORK_ERROR: "Could not reach the server. Check your connection and try again.",
+  PREPARATION_ERROR: "Something went wrong while preparing the PDF. Please try again.",
+  VALIDATION_ERROR: "Some document fields are invalid. Review them and try again.",
+  MALFORMED_REQUEST: "The document could not be sent. Please try again.",
+  REQUEST_TOO_LARGE: "This document is too large to process. Please shorten it and try again.",
+  COMPILE_ERROR: "Could not generate the PDF. Please try again.",
+  COMPILE_BUSY: "PDF generation is busy. Please try again shortly.",
+  NOT_FOUND: "The requested service was not found.",
+  INTERNAL_ERROR: "Something went wrong on the server. Please try again.",
+} as const
 
 function getApiBaseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/+$/, "")
 }
 
-export type ApiErrorCode =
-  "NETWORK_ERROR" | "VALIDATION_ERROR" | "COMPILE_ERROR" | "NOT_FOUND" | "INTERNAL_ERROR"
+export type ApiErrorCode = keyof typeof ERROR_MESSAGES
 
 export type ApiErrorDetail = { path: string; message: string } | string
 
@@ -63,11 +73,7 @@ export async function processResume(payload: ResumePayload): Promise<Blob> {
       body: JSON.stringify(payload),
     })
   } catch {
-    throw new ApiError(
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-      [],
-    )
+    throw new ApiError("NETWORK_ERROR", ERROR_MESSAGES.NETWORK_ERROR, [])
   }
 
   if (!response.ok) {
@@ -77,11 +83,7 @@ export async function processResume(payload: ResumePayload): Promise<Blob> {
   try {
     return await response.blob()
   } catch {
-    throw new ApiError(
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-      [],
-    )
+    throw new ApiError("NETWORK_ERROR", ERROR_MESSAGES.NETWORK_ERROR, [])
   }
 }
 
@@ -95,11 +97,7 @@ export async function processCoverLetter(payload: CoverLetterPayload): Promise<B
       body: JSON.stringify(payload),
     })
   } catch {
-    throw new ApiError(
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-      [],
-    )
+    throw new ApiError("NETWORK_ERROR", ERROR_MESSAGES.NETWORK_ERROR, [])
   }
 
   if (!response.ok) {
@@ -109,11 +107,7 @@ export async function processCoverLetter(payload: CoverLetterPayload): Promise<B
   try {
     return await response.blob()
   } catch {
-    throw new ApiError(
-      "NETWORK_ERROR",
-      "Could not reach the server. Check your connection and try again.",
-      [],
-    )
+    throw new ApiError("NETWORK_ERROR", ERROR_MESSAGES.NETWORK_ERROR, [])
   }
 }
 
@@ -123,39 +117,42 @@ async function toApiError(response: Response): Promise<ApiError> {
   try {
     envelope = (await response.json()) as ErrorEnvelope
   } catch {
-    return new ApiError(
-      "INTERNAL_ERROR",
-      `Unexpected response from the server (${response.status}).`,
-      [],
-    )
+    return new ApiError("INTERNAL_ERROR", ERROR_MESSAGES.INTERNAL_ERROR, [])
   }
 
-  const code = normalizeCode(envelope.error?.code)
-  const message =
-    typeof envelope.error?.message === "string" && envelope.error.message
-      ? envelope.error.message
-      : `Request failed (${response.status}).`
-
-  const details = Array.isArray(envelope.error?.details)
-    ? envelope.error.details.filter(
-        (detail): detail is ApiErrorDetail =>
-          typeof detail === "string" ||
-          (typeof detail === "object" &&
+  const code = normalizeCode(envelope?.error?.code)
+  const details =
+    code === "VALIDATION_ERROR" && Array.isArray(envelope?.error?.details)
+      ? envelope.error.details.filter(
+          (detail): detail is ApiErrorDetail =>
+            typeof detail === "object" &&
             detail !== null &&
             "path" in detail &&
             typeof detail.path === "string" &&
             "message" in detail &&
-            typeof detail.message === "string"),
-      )
-    : []
+            typeof detail.message === "string" &&
+            isKnownValidationDetail(detail.path, detail.message),
+        )
+      : []
 
-  return new ApiError(code, message, details)
+  return new ApiError(code, ERROR_MESSAGES[code], details)
+}
+
+const VALIDATION_MESSAGE =
+  /^(must be (?:string|array|object|null)|must be a real calendar date|must match pattern|must NOT have fewer than 1 characters|must NOT have fewer items|must NOT have additional properties|must be equal to constant|must match (?:exactly one schema in oneOf|a schema in anyOf)|must have required property '[a-z_]+')$/
+const VALIDATION_PATH = /^(?:\/(?:[a-z_]+|\d+))*$/
+
+function isKnownValidationDetail(path: string, message: string): boolean {
+  return VALIDATION_PATH.test(path) && VALIDATION_MESSAGE.test(message)
 }
 
 function normalizeCode(value: unknown): ApiErrorCode {
   if (
     value === "VALIDATION_ERROR" ||
+    value === "MALFORMED_REQUEST" ||
+    value === "REQUEST_TOO_LARGE" ||
     value === "COMPILE_ERROR" ||
+    value === "COMPILE_BUSY" ||
     value === "NOT_FOUND" ||
     value === "INTERNAL_ERROR"
   ) {
@@ -167,17 +164,18 @@ function normalizeCode(value: unknown): ApiErrorCode {
 
 /** Formats an ApiError into a single human-readable sentence. */
 export function formatApiError(error: ApiError): string {
+  if (error.code !== "VALIDATION_ERROR") return ERROR_MESSAGES[error.code]
   const firstDetail = error.details[0]
 
   if (typeof firstDetail === "string") {
-    return `${error.message} (${firstDetail.trim()})`
+    return `${ERROR_MESSAGES.VALIDATION_ERROR} (${firstDetail.trim()})`
   }
 
   if (firstDetail) {
-    return `${error.message} (${firstDetail.path}: ${firstDetail.message})`
+    return `${ERROR_MESSAGES.VALIDATION_ERROR} (${firstDetail.path}: ${firstDetail.message})`
   }
 
-  return error.message
+  return ERROR_MESSAGES.VALIDATION_ERROR
 }
 
 const MAX_ERROR_LINES = 5
@@ -191,9 +189,10 @@ const CASCADE_MESSAGE = /oneOf|additional propert|equal to constant|required pro
  * JSON Schema oneOf validators emit misleading cascade noise ("must match
  * exactly one schema", failed attempts on the section root), so those are
  * filtered first; if that leaves nothing, the raw details are shown instead.
- * String details (LaTeX log excerpts) are shown verbatim.
+ * Compiler output is never shown to the user, including responses from older servers.
  */
 export function getErrorFeedback(error: ApiError): string[] {
+  if (error.code !== "VALIDATION_ERROR") return [ERROR_MESSAGES[error.code]]
   const objectDetails = error.details.filter(
     (detail): detail is { path: string; message: string } => typeof detail === "object",
   )
@@ -218,7 +217,19 @@ export function getErrorFeedback(error: ApiError): string[] {
     return [stringDetails[0].trim()]
   }
 
-  return [error.message]
+  return [ERROR_MESSAGES.VALIDATION_ERROR]
+}
+
+export function getPreviewErrorDisplay(error: ApiError): {
+  heading: string
+  feedback: string[]
+} {
+  const feedback = getErrorFeedback(error)
+  const heading = feedback.some((line) => line.trim() === error.message.trim())
+    ? "Could not prepare preview"
+    : error.message
+
+  return { heading, feedback }
 }
 
 function collectDetailLines(

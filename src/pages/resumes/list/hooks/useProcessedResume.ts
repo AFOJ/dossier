@@ -34,13 +34,18 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [isDownloading, setIsDownloading] = useState(false)
 
-  const { settings } = useSettings()
+  const { settings, isLoaded } = useSettings()
+  const dateFormat = settings.documents.resumeDateFormat
 
-  const blobRef = useRef<Blob | undefined>(undefined)
   const urlRef = useRef<string | undefined>(undefined)
-  const inFlightRef = useRef<Promise<void> | undefined>(undefined)
+  const inFlightRef = useRef<Promise<Blob | undefined> | undefined>(undefined)
 
   const resumeRef = useRef(resume)
+  const dateFormatRef = useRef(dateFormat)
+
+  useEffect(() => {
+    dateFormatRef.current = dateFormat
+  }, [dateFormat])
 
   useEffect(() => {
     return () => {
@@ -50,56 +55,63 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
     }
   }, [])
 
-  const load = useCallback<() => Promise<void> | undefined>(() => {
+  const load = useCallback<() => Promise<Blob | undefined>>(() => {
+    if (!isLoaded) return Promise.resolve(undefined)
     if (inFlightRef.current) {
       return inFlightRef.current
     }
 
-    async function fetch(): Promise<void> {
-      let isStale = false
-      try {
-        setError(undefined)
-
+    async function fetch(): Promise<Blob | undefined> {
+      for (;;) {
         const requested = resumeRef.current
-        const { blob, processedAt } = await ensureProcessedResume(requested)
+        const requestedDateFormat = dateFormatRef.current
+        const isStale = () => {
+          const current = resumeRef.current
+          return (
+            current.id !== requested.id ||
+            current.updatedAt.getTime() !== requested.updatedAt.getTime() ||
+            dateFormatRef.current !== requestedDateFormat
+          )
+        }
 
-        // The active resume changed while the PDF was generating (e.g. an
-        // edit landed mid-flight): discard the stale result and refetch.
-        const current = resumeRef.current
-        isStale =
-          current.id !== requested.id ||
-          current.updatedAt.getTime() !== requested.updatedAt.getTime()
+        setStatus("loading")
+        setError(undefined)
+        try {
+          const { blob, processedAt } = await ensureProcessedResume(requested, requestedDateFormat)
 
-        if (!isStale) {
+          if (isStale()) continue
           if (urlRef.current) {
             URL.revokeObjectURL(urlRef.current)
           }
 
-          blobRef.current = blob
           urlRef.current = URL.createObjectURL(blob)
           setUrl(urlRef.current)
           setProcessedAt(processedAt)
           setStatus("ready")
+          return blob
+        } catch (cause) {
+          if (isStale()) continue
+          setStatus("error")
+          setError(
+            cause instanceof ApiError
+              ? cause
+              : new ApiError(
+                  "PREPARATION_ERROR",
+                  "Something went wrong while preparing the PDF. Please try again.",
+                  [],
+                ),
+          )
+          return undefined
         }
-      } catch (cause) {
-        setStatus("error")
-        setError(
-          cause instanceof ApiError
-            ? cause
-            : new ApiError("NETWORK_ERROR", "Something went wrong while preparing the resume.", []),
-        )
-      }
-
-      inFlightRef.current = undefined
-      if (isStale) {
-        return fetch()
       }
     }
 
-    const promise = fetch()
+    const promise = fetch().finally(() => {
+      if (inFlightRef.current === promise) inFlightRef.current = undefined
+    })
     inFlightRef.current = promise
     return promise
-  }, [])
+  }, [isLoaded])
 
   // Re-run when the resume's meaningful identity changes (e.g. after an
   // edit bumps updatedAt) — ensureProcessedResume then sees an invalidated
@@ -107,23 +119,18 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   // render because loads only ever happen inside this effect.
   useEffect(() => {
     resumeRef.current = resume
-    void load()
+    if (isLoaded) void load()
     // `resume` is deliberately not a dependency: object identity changes on
     // every parent render, while (resumeId, resumeUpdatedAt) capture any
     // real content change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, resumeId, resumeUpdatedAt])
+  }, [load, resumeId, resumeUpdatedAt, dateFormat, isLoaded])
 
   const download = useCallback(async () => {
     setIsDownloading(true)
     try {
-      await load()
-
-      if (!blobRef.current) {
-        throw new ApiError("INTERNAL_ERROR", "The processed resume is not available yet.", [])
-      }
-
-      downloadBlob(getPdfFilenameWithSettings("resume", resumeTitle, settings), blobRef.current)
+      const blob = await load()
+      if (blob) downloadBlob(getPdfFilenameWithSettings("resume", resumeTitle, settings), blob)
     } finally {
       setIsDownloading(false)
     }

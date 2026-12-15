@@ -1,7 +1,7 @@
 import { Button, Heading3 } from "@/components/ui"
 import type { ModalContentProps } from "@/components/modal"
 import type { CoverLetter } from "@/db/db"
-import { getErrorFeedback } from "@/lib/api"
+import { getPreviewErrorDisplay } from "@/lib/api"
 import { useProcessedCoverLetter } from "@/pages/cover-letters/list/hooks/useProcessedCoverLetter"
 
 export function CoverLetterPreviewDialog({
@@ -9,6 +9,7 @@ export function CoverLetterPreviewDialog({
   close,
 }: Readonly<ModalContentProps<CoverLetter>>) {
   const processed = useProcessedCoverLetter(letter)
+  const errorDisplay = processed.error ? getPreviewErrorDisplay(processed.error) : undefined
 
   const handleDownload = () => {
     void processed.download().catch(() => {})
@@ -38,12 +39,12 @@ export function CoverLetterPreviewDialog({
           </div>
         )}
 
-        {processed.status === "error" && processed.error && (
+        {processed.status === "error" && errorDisplay && (
           <div className="absolute inset-0 grid place-items-center p-6">
             <div className="flex flex-col items-center gap-2 text-center">
-              <p className="text-sm font-medium text-gray-800">{processed.error.message}</p>
+              <p className="text-sm font-medium text-gray-800">{errorDisplay.heading}</p>
               <ul className="flex list-disc flex-col gap-0.5 pl-4 text-left text-xs text-gray-600">
-                {getErrorFeedback(processed.error).map((line) => (
+                {errorDisplay.feedback.map((line) => (
                   <li key={line} className="break-all">
                     {line}
                   </li>

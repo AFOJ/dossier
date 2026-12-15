@@ -543,7 +543,11 @@ describe("importProfile", () => {
     expect(backup.settings).toMatchObject(saved)
     const legacySettings = z
       .object({
-        ...appSettingsSchema.shape.documents.omit({ defaultCoverLetterTitleFormat: true }).shape,
+        ...appSettingsSchema.shape.documents.omit({
+          defaultCoverLetterTitleFormat: true,
+          resumeDateFormat: true,
+          coverLetterDateFormat: true,
+        }).shape,
         ...appSettingsSchema.shape.exports.shape,
       })
       .parse(backup.settings)

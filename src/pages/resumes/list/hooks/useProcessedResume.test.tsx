@@ -5,8 +5,21 @@ import { db } from "@/db/db"
 import type { Resume } from "@/db/db"
 import { processResume } from "@/lib/api"
 import { downloadBlob } from "@/lib/download"
-import { upsertSettings } from "@/db/settings"
+import { DEFAULT_SETTINGS, upsertSettings } from "@/db/settings"
 import { useProcessedResume } from "@/pages/resumes/list/hooks/useProcessedResume"
+import { useSettings } from "@/hooks/useSettings"
+
+const settingsHookMock = vi.hoisted(() => ({
+  useSettings: vi.fn(),
+  real: null as unknown as typeof import("@/hooks/useSettings").useSettings,
+}))
+
+vi.mock("@/hooks/useSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useSettings")>()
+  settingsHookMock.real = actual.useSettings
+  settingsHookMock.useSettings.mockImplementation(actual.useSettings)
+  return { useSettings: settingsHookMock.useSettings }
+})
 
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -37,14 +50,45 @@ async function makeResume(): Promise<Resume> {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  settingsHookMock.useSettings.mockImplementation(settingsHookMock.real)
   await db.profiles.clear()
   await db.resumes.clear()
   await db.entityCache.clear()
+  await db.settings.clear()
 
   mockProcessResume.mockImplementation(() => Promise.resolve(PDF()))
 })
 
 describe("useProcessedResume", () => {
+  it("waits for stored settings before preparing a PDF", async () => {
+    settingsHookMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
+    const id = await createResume("Dates", [
+      { type: "list", title: "Timeline", items: [{ description: "Entry", date: "2025-02" }] },
+    ])
+    const resume = (await db.resumes.get(id))!
+    const { result, rerender } = renderHook(() => useProcessedResume(resume))
+
+    await result.current.download()
+    expect(result.current.status).toBe("loading")
+    expect(mockProcessResume).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    settingsHookMock.useSettings.mockReturnValue({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        documents: { ...DEFAULT_SETTINGS.documents, resumeDateFormat: "short" },
+      },
+      isLoaded: true,
+    })
+    rerender()
+
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(mockProcessResume).toHaveBeenCalledTimes(1)
+    expect(mockProcessResume.mock.calls[0][0].sections[0]).toMatchObject({
+      items: [{ date: "Feb 2025" }],
+    })
+  })
+
   it("processes the resume on mount and exposes a preview URL", async () => {
     const resume = await makeResume()
 
@@ -140,6 +184,70 @@ describe("useProcessedResume", () => {
     expect(mockProcessResume).toHaveBeenCalledTimes(2)
   }, 20_000)
 
+  it("refreshes an open preview when the document date format changes", async () => {
+    const resume = await makeResume()
+    const { result } = renderHook(() => useProcessedResume(resume))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+  }, 20_000)
+
+  it("retries a stale failure with the current format", async () => {
+    const id = await createResume("Dates", [
+      { type: "list", title: "Timeline", items: [{ description: "Entry", date: "2025-02" }] },
+    ])
+    const resume = (await db.resumes.get(id))!
+    let rejectFirst!: (error: Error) => void
+    mockProcessResume.mockReturnValueOnce(
+      new Promise<Blob>((_, reject) => {
+        rejectFirst = reject
+      }),
+    )
+
+    const { result } = renderHook(() => ({
+      preview: useProcessedResume(resume),
+      settings: useSettings().settings,
+    }))
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(1))
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+    await waitFor(() => expect(result.current.settings.documents.resumeDateFormat).toBe("short"))
+
+    rejectFirst(new Error("Old format failed"))
+    await waitFor(() => expect(result.current.preview.status).toBe("ready"))
+    expect(result.current.preview.error).toBeUndefined()
+    expect(mockProcessResume).toHaveBeenCalledTimes(2)
+    expect(mockProcessResume.mock.calls[0][0].sections[0]).toMatchObject({
+      items: [{ date: "February 2025" }],
+    })
+    expect(mockProcessResume.mock.calls[1][0].sections[0]).toMatchObject({
+      items: [{ date: "Feb 2025" }],
+    })
+    expect((await db.entityCache.get(`resume:${resume.id!}`))?.formatKey).toBe("resume:short")
+  }, 20_000)
+
+  it("does not export an old PDF after a failed format refresh, then exports a successful retry", async () => {
+    const resume = await makeResume()
+    const { result } = renderHook(() => useProcessedResume(resume))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    mockProcessResume.mockRejectedValueOnce(new Error("Refresh failed"))
+    await upsertSettings({ documents: { resumeDateFormat: "short" } })
+    await waitFor(() => expect(result.current.status).toBe("error"))
+
+    mockProcessResume.mockRejectedValueOnce(new Error("Retry failed"))
+    await result.current.download()
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    const freshPdf = new Blob(["fresh"], { type: "application/pdf" })
+    mockProcessResume.mockResolvedValueOnce(freshPdf)
+    await result.current.download()
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(String), freshPdf)
+  }, 20_000)
+
   it("reports errors from processing and recovers via retry", async () => {
     mockProcessResume.mockRejectedValueOnce(
       new Error("Something went wrong while preparing the resume."),
@@ -150,6 +258,7 @@ describe("useProcessedResume", () => {
 
     await waitFor(() => expect(result.current.status).toBe("error"))
     expect(result.current.error?.message).toContain("Something went wrong")
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
 
     // Retry (same path as the download action) recovers.
     mockProcessResume.mockResolvedValueOnce(PDF())
@@ -158,6 +267,24 @@ describe("useProcessedResume", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"))
     expect(mockProcessResume).toHaveBeenCalledTimes(2)
   }, 20_000)
+
+  it("keeps the saved-date correction error when PDF preparation rejects a date", async () => {
+    const id = await createResume("Old dates", [
+      {
+        type: "projects",
+        title: "Projects",
+        projects: [{ name: "Project", technologies: [], bullets: [], start_date: "Summer 2025" }],
+      },
+    ])
+    const resume = (await db.resumes.get(id))!
+
+    const { result } = renderHook(() => useProcessedResume(resume))
+
+    await waitFor(() => expect(result.current.status).toBe("error"))
+    expect(result.current.error?.code).toBe("VALIDATION_ERROR")
+    expect(result.current.error?.message).toContain("needs a month and year")
+    expect(mockProcessResume).not.toHaveBeenCalled()
+  })
 
   it("names the PDF download from the resume filename format", async () => {
     const resume = await makeResume()

@@ -3,17 +3,25 @@ import { db } from "@/db/db"
 import { entryToBlob, getValidProcessedEntity, saveProcessedEntity } from "@/db/entityCache"
 import { processResume } from "@/lib/api"
 import { toResumePayload } from "@/lib/resumePayload"
+import { getSettings } from "@/db/settings"
+import type { ResumeDateFormat } from "@/lib/documentDates"
 
 export interface ProcessedResume {
   blob: Blob
   processedAt: Date
 }
 
-export async function ensureProcessedResume(resume: Resume): Promise<ProcessedResume> {
+export async function ensureProcessedResume(
+  resume: Resume,
+  format?: ResumeDateFormat,
+): Promise<ProcessedResume> {
+  const selectedFormat = format ?? (await getSettings()).documents.resumeDateFormat
+  const formatKey = `resume:${selectedFormat}`
   const cached = await getValidProcessedEntity({
     entityType: "resume",
     entityId: resume.id!,
     entityUpdatedAt: resume.updatedAt,
+    formatKey,
   })
 
   if (cached) {
@@ -21,7 +29,7 @@ export async function ensureProcessedResume(resume: Resume): Promise<ProcessedRe
   }
 
   const expectedUpdatedAt = resume.updatedAt
-  const blob = await processResume(await toResumePayload(resume))
+  const blob = await processResume(await toResumePayload(resume, selectedFormat))
 
   const currentResume = await db.resumes.get(resume.id!)
   if (!currentResume || currentResume.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
@@ -34,6 +42,7 @@ export async function ensureProcessedResume(resume: Resume): Promise<ProcessedRe
     entityId: resume.id!,
     blob,
     processedAt,
+    formatKey,
   })
 
   return { blob, processedAt }

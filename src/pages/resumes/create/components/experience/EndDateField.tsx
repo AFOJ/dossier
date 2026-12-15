@@ -1,4 +1,4 @@
-import { Input } from "@/components/ui"
+import { MonthInput } from "../MonthInput"
 import { SyncSwitch } from "@/pages/resumes/create/components/SyncSwitch"
 
 type EndDateFieldProps = {
@@ -16,15 +16,13 @@ export function EndDateField(props: Readonly<EndDateFieldProps>) {
       <p className="text-sm font-medium text-gray-900">End date</p>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Input
+        <MonthInput
           id={props.id}
-          type="month"
-          aria-label="End date"
-          aria-invalid={props.error ? true : undefined}
+          label="End date"
+          error={props.error}
           disabled={props.isPresent}
-          className="min-w-0 flex-1 basis-40"
           value={props.value ?? ""}
-          onChange={(event) => props.onValueChange(event.target.value)}
+          onChange={props.onValueChange}
         />
 
         <div className="flex shrink-0 items-center gap-2">

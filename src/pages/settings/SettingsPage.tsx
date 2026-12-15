@@ -10,6 +10,7 @@ import {
   Heading1,
   Heading2,
   Input,
+  Select,
   Subheading,
 } from "@/components/ui"
 import { usePageTitle } from "@/hooks/usePageTitle"
@@ -176,6 +177,52 @@ function SettingsWorkspace({ settings }: Readonly<{ settings: Settings }>) {
                 />
               </Field>
               <TokenHelp tokens={TITLE_FORMAT_TOKENS} />
+            </div>
+          </div>
+          <div className="space-y-5 border-t border-gray-200 pt-8">
+            <SectionHeading title="Date display">
+              Choose how dates appear. Override the resume default in each section's editor.
+            </SectionHeading>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Resume date default" inputId="resume-date-format">
+                <Controller
+                  control={form.control}
+                  name="documents.resumeDateFormat"
+                  render={({ field }) => (
+                    <Select
+                      id="resume-date-format"
+                      aria-label="Resume date default"
+                      className="w-full"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "long", label: "Month YYYY" },
+                        { value: "short", label: "Mon YYYY" },
+                        { value: "year", label: "YYYY" },
+                      ]}
+                    />
+                  )}
+                />
+              </Field>
+              <Field label="Cover letter date" inputId="cover-letter-date-format">
+                <Controller
+                  control={form.control}
+                  name="documents.coverLetterDateFormat"
+                  render={({ field }) => (
+                    <Select
+                      id="cover-letter-date-format"
+                      aria-label="Cover letter date"
+                      className="w-full"
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      options={[
+                        { value: "long", label: "D Month YYYY" },
+                        { value: "short", label: "D Mon YYYY" },
+                      ]}
+                    />
+                  )}
+                />
+              </Field>
             </div>
           </div>
         </Tabs.Panel>

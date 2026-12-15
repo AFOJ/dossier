@@ -10,6 +10,7 @@ import type { Profile } from "@/db/db"
 import { createResume } from "@/db/resume"
 import { DEFAULT_SETTINGS, type Settings } from "@/db/settings"
 import { renderTitle } from "@/lib/titleFormat"
+import { parseMonth } from "@/lib/documentDates"
 
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 
@@ -21,7 +22,15 @@ import {
   sectionsSignature,
 } from "@/pages/resumes/create/hooks/sectionsHistory"
 
-const isMonthValue = (value: string) => /^\d{4}-\d{2}$/.test(value)
+const isMonthValue = (value: string) => parseMonth(value) !== undefined
+const isMonthOrYear = (value: string) => /^\d{4}$/.test(value.trim()) || isMonthValue(value)
+const endDatePrecedesStart = (start: string, end: string) => {
+  const startMonth = parseMonth(start)
+  const endMonth = parseMonth(end)
+  return startMonth && endMonth
+    ? endMonth < startMonth
+    : (endMonth?.slice(0, 4) ?? end.trim()) < (startMonth?.slice(0, 4) ?? start.trim())
+}
 
 export const resumeFormSchema = z
   .object({
@@ -109,6 +118,27 @@ export const resumeFormSchema = z
           }
 
           section.institutions.forEach((institution, institutionIndex) => {
+            for (const field of ["start_date", "end_date"] as const) {
+              const value = institution[field]
+              if (
+                value.trim() &&
+                !(field === "end_date" && value === "In progress") &&
+                !isMonthOrYear(value)
+              ) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["institutions", institutionIndex, field],
+                  "Choose a month and year",
+                )
+              }
+            }
+            if (institution.start_date.trim() && !institution.end_date.trim()) {
+              addSectionIssue(
+                sectionIndex,
+                ["institutions", institutionIndex, "end_date"],
+                "Choose an end date or mark in progress",
+              )
+            }
             if (institution.name.trim() === "") {
               addSectionIssue(
                 sectionIndex,
@@ -177,7 +207,7 @@ export const resumeFormSchema = z
               )
             }
 
-            if (company.start_date.trim() === "") {
+            if (!isMonthOrYear(company.start_date)) {
               addSectionIssue(
                 sectionIndex,
                 ["companies", companyIndex, "start_date"],
@@ -185,7 +215,7 @@ export const resumeFormSchema = z
               )
             }
 
-            if (company.end_date !== undefined && !isMonthValue(company.end_date)) {
+            if (company.end_date !== undefined && !isMonthOrYear(company.end_date)) {
               addSectionIssue(
                 sectionIndex,
                 ["companies", companyIndex, "end_date"],
@@ -195,9 +225,9 @@ export const resumeFormSchema = z
 
             if (
               company.end_date !== undefined &&
-              isMonthValue(company.end_date) &&
-              isMonthValue(company.start_date) &&
-              company.end_date < company.start_date
+              isMonthOrYear(company.end_date) &&
+              isMonthOrYear(company.start_date) &&
+              endDatePrecedesStart(company.start_date, company.end_date)
             ) {
               addSectionIssue(
                 sectionIndex,
@@ -216,10 +246,17 @@ export const resumeFormSchema = z
               }
 
               const hasStart = (role.start_date ?? "").trim() !== ""
+              if (hasStart && !isMonthOrYear(role.start_date!)) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["companies", companyIndex, "roles", roleIndex, "start_date"],
+                  "Choose a month and year",
+                )
+              }
               const endDateIsNonEmptyInvalid =
-                role.end_date !== undefined && role.end_date !== "" && !isMonthValue(role.end_date)
+                role.end_date !== undefined && role.end_date !== "" && !isMonthOrYear(role.end_date)
               const hasValidEnd =
-                role.end_date !== undefined && role.end_date !== "" && isMonthValue(role.end_date)
+                role.end_date !== undefined && role.end_date !== "" && isMonthOrYear(role.end_date)
 
               if (endDateIsNonEmptyInvalid) {
                 addSectionIssue(
@@ -244,9 +281,9 @@ export const resumeFormSchema = z
                 hasValidEnd &&
                 role.end_date !== undefined &&
                 role.start_date !== undefined &&
-                isMonthValue(role.start_date) &&
-                isMonthValue(role.end_date) &&
-                role.end_date < role.start_date
+                isMonthOrYear(role.start_date) &&
+                isMonthOrYear(role.end_date) &&
+                endDatePrecedesStart(role.start_date, role.end_date)
               ) {
                 addSectionIssue(
                   sectionIndex,
@@ -303,12 +340,39 @@ export const resumeFormSchema = z
           break
         }
 
+        case "projects": {
+          section.projects.forEach((project, projectIndex) => {
+            if (project.start_date?.trim() && !isMonthOrYear(project.start_date)) {
+              addSectionIssue(
+                sectionIndex,
+                ["projects", projectIndex, "start_date"],
+                "Choose a month and year",
+              )
+            }
+            if (
+              project.end_date?.trim() &&
+              !["Present", "In progress"].includes(project.end_date) &&
+              !isMonthOrYear(project.end_date)
+            ) {
+              addSectionIssue(
+                sectionIndex,
+                ["projects", projectIndex, "end_date"],
+                "Choose a month and year",
+              )
+            }
+          })
+          break
+        }
+
         case "list": {
           if (section.items.length === 0) {
             addSectionIssue(sectionIndex, ["items"], "Add at least one item to this section")
           }
 
           section.items.forEach((item, itemIndex) => {
+            if (item.date?.trim() && !isMonthOrYear(item.date)) {
+              addSectionIssue(sectionIndex, ["items", itemIndex, "date"], "Choose a month and year")
+            }
             if (item.url && (!item.title || item.title.trim() === "")) {
               addSectionIssue(
                 sectionIndex,
@@ -530,11 +594,13 @@ const DEFAULT_SECTIONS: Record<SectionType, () => FormSection> = {
   projects: () =>
     withKey({
       type: "projects",
+      date_format: "default",
       title: "Projects",
       projects: [withKey({ name: "", technologies: [], bullets: [] })],
     }),
   paragraph: () => withKey({ type: "paragraph", title: "", text: "" }),
-  education: () => withKey({ type: "education", title: "", institutions: [] }),
+  education: () =>
+    withKey({ type: "education", date_format: "default", title: "", institutions: [] }),
   skills: () =>
     withKey({
       type: "skills",
@@ -544,6 +610,7 @@ const DEFAULT_SECTIONS: Record<SectionType, () => FormSection> = {
   experience: () =>
     withKey({
       type: "experience",
+      date_format: "default",
       title: "",
       companies: [
         withKey({
@@ -557,6 +624,7 @@ const DEFAULT_SECTIONS: Record<SectionType, () => FormSection> = {
   list: () =>
     withKey({
       type: "list",
+      date_format: "default",
       title: "",
       items: [withKey({ title: "", url: "", description: "", date: "" })],
     }),

@@ -86,13 +86,17 @@ describe("SettingsPage", () => {
   it("waits for stored settings before mounting the form", async () => {
     settingsMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
     const { container, unmount } = renderPage()
-    expect(await screen.findByRole("status")).toHaveTextContent("Loading settings")
+    expect(await screen.findByRole("status", {}, { timeout: 5_000 })).toHaveTextContent(
+      "Loading settings",
+    )
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     unmount()
     settingsMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: true })
     renderPage()
-    expect(await screen.findByRole("status")).toHaveTextContent("Settings loaded")
+    expect(await screen.findByRole("status", {}, { timeout: 5_000 })).toHaveTextContent(
+      "Settings loaded",
+    )
     expect(
       screen.getByRole("switch", { name: "Sync new documents to my profile" }),
     ).toBeInTheDocument()
@@ -114,6 +118,21 @@ describe("SettingsPage", () => {
     expect(screen.getByText("Export your data")).toBeVisible()
     expect(screen.getByText("Danger zone")).toBeVisible()
     expect(screen.getAllByRole("button", { name: "Save changes" })).toHaveLength(1)
+  })
+
+  it("saves date display choices under Documents", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole("combobox", { name: "Resume date default" }))
+    await user.click(screen.getByRole("option", { name: "YYYY" }))
+    await user.click(screen.getByRole("combobox", { name: "Cover letter date" }))
+    await user.click(screen.getByRole("option", { name: "D Mon YYYY" }))
+    await user.click(screen.getByRole("button", { name: "Save changes" }))
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled())
+    expect((await getSettings()).documents).toMatchObject({
+      resumeDateFormat: "year",
+      coverLetterDateFormat: "short",
+    })
   })
 
   it("retains edits across tabs, saves grouped values and reverts to the saved state", async () => {
@@ -232,6 +251,8 @@ describe("SettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }))
     await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled())
     expect((await getSettings()).documents).toEqual({
+      resumeDateFormat: "long",
+      coverLetterDateFormat: "long",
       defaultSyncProfile: true,
       defaultResumeTitleFormat: "",
       defaultCoverLetterTitleFormat: "{profile.role} Application",

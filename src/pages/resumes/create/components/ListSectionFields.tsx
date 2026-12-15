@@ -1,4 +1,5 @@
 import type { ListItem } from "@/db/types"
+import { MonthInput } from "./MonthInput"
 import { Field, Input, Textarea, Button } from "@/components/ui"
 import { AddItemButton } from "@/pages/resumes/create/components/SectionCard"
 import type { UseFormClearErrors } from "react-hook-form"
@@ -192,11 +193,11 @@ function ListItemRowImpl(props: Readonly<ListItemRowProps>) {
           inputId={`section-${sectionIndex}-item-date-${index}`}
           error={itemErrors?.date?.message}
         >
-          <Input
+          <MonthInput
             id={`section-${sectionIndex}-item-date-${index}`}
-            placeholder="2024"
+            label="Date"
             value={item.date ?? ""}
-            onChange={(event) => update({ date: event.target.value })}
+            onChange={(value) => update({ date: value })}
           />
         </Field>
       </div>

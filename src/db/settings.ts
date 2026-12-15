@@ -27,6 +27,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   documents: {
     defaultSyncProfile: true,
+    resumeDateFormat: "long",
+    coverLetterDateFormat: "long",
     defaultResumeTitleFormat: DEFAULT_RESUME_TITLE_FORMAT,
     defaultCoverLetterTitleFormat: "",
   },
@@ -69,6 +71,18 @@ export function parseStoredSettings(row: unknown): Settings {
       theme: read(appearance, "theme", appearanceSchema.theme, DEFAULT_SETTINGS.appearance.theme),
     },
     documents: {
+      resumeDateFormat: read(
+        documents,
+        "resumeDateFormat",
+        documentSchema.resumeDateFormat,
+        DEFAULT_SETTINGS.documents.resumeDateFormat,
+      ),
+      coverLetterDateFormat: read(
+        documents,
+        "coverLetterDateFormat",
+        documentSchema.coverLetterDateFormat,
+        DEFAULT_SETTINGS.documents.coverLetterDateFormat,
+      ),
       defaultSyncProfile: read(
         documents,
         "defaultSyncProfile",
@@ -171,6 +185,8 @@ export function toCompatibleSettings(settings: Settings) {
   return {
     ...settings,
     defaultSyncProfile: settings.documents.defaultSyncProfile,
+    resumeDateFormat: settings.documents.resumeDateFormat,
+    coverLetterDateFormat: settings.documents.coverLetterDateFormat,
     defaultResumeTitleFormat: settings.documents.defaultResumeTitleFormat,
     defaultCoverLetterTitleFormat: settings.documents.defaultCoverLetterTitleFormat,
     defaultExportFilenameFormat: settings.exports.defaultExportFilenameFormat,

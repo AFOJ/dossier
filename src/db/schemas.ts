@@ -42,6 +42,7 @@ export const resumeProjectSchema = z.object({
 export const resumeSectionSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("projects"),
+    date_format: z.enum(["short", "long", "year", "default"]).optional(),
     title: z.string().refine((value) => value.trim() !== "", "Title is required"),
     projects: z.array(resumeProjectSchema).min(1, "Add at least one project to this section"),
   }),
@@ -52,6 +53,7 @@ export const resumeSectionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("education"),
+    date_format: z.enum(["short", "long", "year", "default"]).optional(),
     title: z.string().min(1, "Title is required"),
     institutions: z.array(
       z.object({
@@ -77,6 +79,7 @@ export const resumeSectionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("experience"),
+    date_format: z.enum(["short", "long", "year", "default"]).optional(),
     title: z.string().min(1, "Title is required"),
     companies: z.array(
       z.object({
@@ -99,6 +102,7 @@ export const resumeSectionSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("list"),
+    date_format: z.enum(["short", "long", "year", "default"]).optional(),
     title: z.string().min(1, "Title is required"),
     items: z
       .array(
@@ -175,6 +179,8 @@ export const appSettingsSchema = z.object({
   }),
   documents: z.object({
     defaultSyncProfile: z.boolean(),
+    resumeDateFormat: z.enum(["short", "long", "year"]),
+    coverLetterDateFormat: z.enum(["short", "long"]),
     defaultResumeTitleFormat: z.string().max(120),
     defaultCoverLetterTitleFormat: z.string().max(120),
   }),

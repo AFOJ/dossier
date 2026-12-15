@@ -1,0 +1,74 @@
+:root {
+  --radius: 0.625rem;
+  --background: #fff;
+  --foreground: #111827;
+  --popover: #fff;
+  --muted: #f3f4f6;
+  --muted-foreground: #4b5563;
+  --primary: var(--app-accent);
+  --primary-foreground: #fff;
+  --border: #d1d5db;
+  --ring: #4b5563;
+}
+
+html.dark {
+  --background: #111111;
+  --foreground: #f3f3f3;
+  --popover: #111111;
+  --muted: #2a2a2a;
+  --muted-foreground: #b5b5b5;
+  --primary-foreground: #111111;
+  --border: #3b3b3b;
+  --ring: #b5b5b5;
+}
+
+@keyframes rdp-view-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rdp-view-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes rdp-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes rdp-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes rdp-slide-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes rdp-slide-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

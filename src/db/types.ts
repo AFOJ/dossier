@@ -55,9 +55,29 @@ export interface ListItem {
 }
 
 export type ResumeSection =
-  | { type: "projects"; title: string; projects: ResumeProject[] }
+  | {
+      type: "projects"
+      title: string
+      projects: ResumeProject[]
+      date_format?: "short" | "long" | "year" | "default"
+    }
   | { type: "paragraph"; title: string; text: string }
-  | { type: "education"; title: string; institutions: EducationalInstitution[] }
+  | {
+      type: "education"
+      title: string
+      institutions: EducationalInstitution[]
+      date_format?: "short" | "long" | "year" | "default"
+    }
   | { type: "skills"; title: string; groups: SkillGroup[] }
-  | { type: "experience"; title: string; companies: ExperienceCompany[] }
-  | { type: "list"; title: string; items: ListItem[] }
+  | {
+      type: "experience"
+      title: string
+      companies: ExperienceCompany[]
+      date_format?: "short" | "long" | "year" | "default"
+    }
+  | {
+      type: "list"
+      title: string
+      items: ListItem[]
+      date_format?: "short" | "long" | "year" | "default"
+    }

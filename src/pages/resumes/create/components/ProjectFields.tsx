@@ -7,6 +7,7 @@ import {
   type ProjectsSectionErrors,
 } from "../hooks/useCreateResumeForm"
 import { SyncSwitch } from "./SyncSwitch"
+import { MonthInput } from "./MonthInput"
 import { BulletsEditor } from "./experience/BulletsEditor"
 
 type Props = {
@@ -44,25 +45,32 @@ export function ProjectFields({ project, index, sectionIndex, onChange }: Readon
             required={field === "name"}
             error={projectErrors?.[field]?.message}
           >
-            <Input
-              id={`${id}-${field}`}
-              value={project[field] ?? ""}
-              aria-invalid={projectErrors?.[field] ? true : undefined}
-              placeholder={
-                field.endsWith("date")
-                  ? "2024, 03-2024, or Summer 2024"
-                  : field === "url"
-                    ? "https://github.com/..."
-                    : "My project"
-              }
-              onChange={(event) => update({ [field]: event.target.value })}
-              onBlur={() => update({ [field]: project[field]?.trim() })}
-            />
+            {field.endsWith("date") ? (
+              <MonthInput
+                id={`${id}-${field}`}
+                label={label}
+                value={project[field]}
+                error={projectErrors?.[field]?.message}
+                onChange={(value) => update({ [field]: value })}
+              />
+            ) : (
+              <Input
+                id={`${id}-${field}`}
+                value={project[field] ?? ""}
+                aria-invalid={projectErrors?.[field] ? true : undefined}
+                placeholder={
+                  field.endsWith("date")
+                    ? "2024, 03-2024, or Summer 2024"
+                    : field === "url"
+                      ? "https://github.com/..."
+                      : "My project"
+                }
+                onChange={(event) => update({ [field]: event.target.value })}
+                onBlur={() => update({ [field]: project[field]?.trim() })}
+              />
+            )}
           </Field>
         ))}
-      <p className="text-xs text-gray-500">
-        Dates can be a year, month and year, or text such as Summer 2024.
-      </p>
       <div className="flex items-center gap-2 text-sm text-gray-900">
         <SyncSwitch
           label="I'm currently working on this"

@@ -1,11 +1,12 @@
 import { Button, Heading3 } from "@/components/ui"
 import type { ModalContentProps } from "@/components/modal"
 import type { Resume } from "@/db/db"
-import { getErrorFeedback } from "@/lib/api"
+import { getPreviewErrorDisplay } from "@/lib/api"
 import { useProcessedResume } from "@/pages/resumes/list/hooks/useProcessedResume"
 
 export function ResumePreviewDialog({ data: resume, close }: Readonly<ModalContentProps<Resume>>) {
   const processed = useProcessedResume(resume)
+  const errorDisplay = processed.error ? getPreviewErrorDisplay(processed.error) : undefined
 
   const handleDownload = () => {
     void processed.download().catch(() => {})
@@ -35,12 +36,12 @@ export function ResumePreviewDialog({ data: resume, close }: Readonly<ModalConte
           </div>
         )}
 
-        {processed.status === "error" && processed.error && (
+        {processed.status === "error" && errorDisplay && (
           <div className="absolute inset-0 grid place-items-center p-6">
             <div className="flex flex-col items-center gap-2 text-center">
-              <p className="text-sm font-medium text-gray-800">{processed.error.message}</p>
+              <p className="text-sm font-medium text-gray-800">{errorDisplay.heading}</p>
               <ul className="flex list-disc flex-col gap-0.5 pl-4 text-left text-xs text-gray-600">
-                {getErrorFeedback(processed.error).map((line) => (
+                {errorDisplay.feedback.map((line) => (
                   <li key={line} className="break-all">
                     {line}
                   </li>

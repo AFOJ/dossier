@@ -1,4 +1,10 @@
 import type { Resume } from "@/db/db"
+import { getSettings } from "@/db/settings"
+import {
+  formatResumeDate,
+  resolveSectionDateFormat,
+  type ResumeDateFormat,
+} from "@/lib/documentDates"
 import { getProfile } from "@/db/profile"
 import type {
   ExperienceCompanyRoleBullet,
@@ -82,14 +88,18 @@ export interface ResumePayload {
   sections: ResumePayloadSection[]
 }
 
-export async function toResumePayload(resume: Resume): Promise<ResumePayload> {
+export async function toResumePayload(
+  resume: Resume,
+  format?: ResumeDateFormat,
+): Promise<ResumePayload> {
+  const resolvedFormat = format ?? (await getSettings()).documents.resumeDateFormat
   const contact =
     resume.syncProfile === false ? resume.contact : ((await getProfile()) ?? resume.contact)
 
   return {
     title: resume.title.trim(),
     contact: toContactPayload(contact),
-    sections: resume.sections.map(toSectionPayload),
+    sections: resume.sections.map((section) => toSectionPayload(section, resolvedFormat)),
   }
 }
 
@@ -134,54 +144,6 @@ function toContactPayload(contact: Resume["contact"]): ResumePayloadContact | un
   return payload
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-]
-
-function formatMonthYear(date: string | undefined): string | undefined {
-  if (!date) {
-    return undefined
-  }
-  const trimmed = date.trim()
-  if (!trimmed || trimmed === "undefined" || trimmed === "null") {
-    return undefined
-  }
-
-  // Try ISO format first (YYYY-MM or YYYY-MM-DD)
-  const isoMatch = trimmed.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/)
-  if (isoMatch) {
-    const year = parseInt(isoMatch[1], 10)
-    const month = parseInt(isoMatch[2], 10)
-    if (month >= 1 && month <= 12) {
-      return `${MONTHS[month - 1]} ${year}`
-    }
-  }
-
-  // Try "Month YYYY" format (pass through if already formatted)
-  const monthMatch = trimmed.match(/^([A-Za-z]+)\s+(\d{4})$/)
-  if (monthMatch) {
-    const monthName = monthMatch[1]
-    const year = monthMatch[2]
-    const monthIndex = MONTHS.findIndex((m) => m.toLowerCase() === monthName.toLowerCase())
-    if (monthIndex >= 0) {
-      return `${MONTHS[monthIndex]} ${year}`
-    }
-  }
-
-  return undefined
-}
-
 function cleanOptional(value: string | null | undefined): string | undefined {
   if (!value) {
     return undefined
@@ -193,7 +155,11 @@ function cleanOptional(value: string | null | undefined): string | undefined {
   return trimmed
 }
 
-function toSectionPayload(section: ResumeSection): ResumePayloadSection {
+function toSectionPayload(
+  section: ResumeSection,
+  defaultFormat: ResumeDateFormat,
+): ResumePayloadSection {
+  const format = resolveSectionDateFormat(section, defaultFormat)
   switch (section.type) {
     case "paragraph": {
       return {
@@ -210,8 +176,11 @@ function toSectionPayload(section: ResumeSection): ResumePayloadSection {
           name: inst.name.trim(),
           degree: inst.degree.trim(),
           grade: cleanOptional(inst.grade),
-          start_date: cleanOptional(inst.start_date),
-          end_date: cleanOptional(inst.end_date),
+          start_date: formatResumeDate(inst.start_date, format),
+          end_date:
+            inst.end_date === "In progress"
+              ? "In progress"
+              : formatResumeDate(inst.end_date, format),
           location: cleanOptional(inst.location),
           paragraph: cleanOptional(inst.paragraph),
         })),
@@ -234,11 +203,11 @@ function toSectionPayload(section: ResumeSection): ResumePayloadSection {
         ...cleanTitle(section),
         type: "experience",
         companies: section.companies.map((company) => {
-          const startDate = formatMonthYear(company.start_date)
+          const startDate = formatResumeDate(company.start_date, format)
           const companyEndDate =
             company.end_date === undefined && !!company.start_date
               ? "Present"
-              : (formatMonthYear(company.end_date) ?? null)
+              : (formatResumeDate(company.end_date, format) ?? null)
           return {
             company_name: company.company_name.trim(),
             company_website: cleanOptional(company.company_website),
@@ -248,11 +217,11 @@ function toSectionPayload(section: ResumeSection): ResumePayloadSection {
               job_title: role.job_title.trim(),
               employment_type: cleanOptional(role.employment_type),
               location: cleanOptional(role.location),
-              start_date: formatMonthYear(role.start_date),
+              start_date: formatResumeDate(role.start_date, format),
               end_date:
                 role.end_date === undefined && !!role.start_date
                   ? "Present"
-                  : formatMonthYear(role.end_date),
+                  : formatResumeDate(role.end_date, format),
               bullets: role.bullets.map((bullet) =>
                 bullet.type === "text"
                   ? { type: bullet.type, text: bullet.text }
@@ -275,12 +244,12 @@ function toSectionPayload(section: ResumeSection): ResumePayloadSection {
           name: project.name.trim(),
           url: cleanOptional(project.url),
           technologies: project.technologies.map((technology) => technology.trim()).filter(Boolean),
-          start_date: cleanOptional(project.start_date),
+          start_date: formatResumeDate(project.start_date, format),
           end_date: ["Present", "In progress"].includes(cleanOptional(project.end_date) ?? "")
             ? cleanOptional(project.start_date)
               ? "Present"
               : "In progress"
-            : cleanOptional(project.end_date),
+            : formatResumeDate(project.end_date, format),
           bullets: project.bullets.map((bullet) =>
             bullet.type === "text"
               ? { type: "text", text: bullet.text }
@@ -297,7 +266,7 @@ function toSectionPayload(section: ResumeSection): ResumePayloadSection {
           title: cleanOptional(item.title),
           url: cleanOptional(item.url),
           description: item.description.trim(),
-          date: cleanOptional(item.date),
+          date: formatResumeDate(item.date, format),
         })),
       }
     }

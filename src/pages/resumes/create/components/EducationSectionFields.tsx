@@ -1,4 +1,6 @@
 import type { EducationalInstitution } from "@/db/types"
+import { MonthInput } from "./MonthInput"
+import { SyncSwitch } from "./SyncSwitch"
 import { Field, Input, Textarea, Button } from "@/components/ui"
 import { AddItemButton } from "@/pages/resumes/create/components/SectionCard"
 import type { UseFormClearErrors } from "react-hook-form"
@@ -31,7 +33,7 @@ import {
 } from "@/pages/resumes/create/hooks/useCreateResumeForm"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { DragDropHorizontalIcon, ArrowDownIcon, Trash } from "@hugeicons/core-free-icons"
-import { useState, memo } from "react"
+import { useState, useRef, memo } from "react"
 import { CSS } from "@dnd-kit/utilities"
 import { useFocusLastRow } from "@/hooks/useFocusLastRow"
 import { cn } from "@/utils"
@@ -134,6 +136,9 @@ type InstitutionRowProps = {
 
 function InstitutionRowImpl(props: Readonly<InstitutionRowProps>) {
   const { sectionIndex, institution, index, onChange, onRemove, clearErrors } = props
+  const previousEndDate = useRef(
+    institution.end_date === "In progress" ? "" : (institution.end_date ?? ""),
+  )
 
   const {
     formState: { errors },
@@ -210,22 +215,48 @@ function InstitutionRowImpl(props: Readonly<InstitutionRowProps>) {
           />
         </Field>
 
-        <Field label="Start date" inputId={`section-${sectionIndex}-education-start-${index}`}>
-          <Input
+        <Field
+          label="Start date"
+          inputId={`section-${sectionIndex}-education-start-${index}`}
+          error={institutionErrors?.start_date?.message}
+        >
+          <MonthInput
             id={`section-${sectionIndex}-education-start-${index}`}
-            placeholder="2015"
+            label="Start date"
             value={institution.start_date}
-            onChange={(event) => update({ start_date: event.target.value })}
+            onChange={(value) => update({ start_date: value })}
           />
         </Field>
 
-        <Field label="End date" inputId={`section-${sectionIndex}-education-end-${index}`}>
-          <Input
-            id={`section-${sectionIndex}-education-end-${index}`}
-            placeholder="2019"
-            value={institution.end_date}
-            onChange={(event) => update({ end_date: event.target.value })}
-          />
+        <Field
+          label="End date"
+          inputId={`section-${sectionIndex}-education-end-${index}`}
+          error={institutionErrors?.end_date?.message}
+        >
+          {institution.end_date !== "In progress" && (
+            <MonthInput
+              id={`section-${sectionIndex}-education-end-${index}`}
+              label="End date"
+              value={institution.end_date}
+              onChange={(value) => {
+                previousEndDate.current = value
+                update({ end_date: value })
+              }}
+            />
+          )}
+          <div className="flex items-center gap-2 text-sm">
+            <SyncSwitch
+              label="Education in progress"
+              checked={institution.end_date === "In progress"}
+              onCheckedChange={(checked) => {
+                if (checked && institution.end_date !== "In progress") {
+                  previousEndDate.current = institution.end_date ?? ""
+                }
+                update({ end_date: checked ? "In progress" : previousEndDate.current })
+              }}
+            />
+            <span>In progress</span>
+          </div>
         </Field>
       </div>
 

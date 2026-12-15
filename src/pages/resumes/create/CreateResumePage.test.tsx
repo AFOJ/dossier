@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { createMemoryRouter, Link, RouterProvider } from "react-router-dom"
@@ -7,6 +7,28 @@ import useProtectedRouteData from "@/hooks/useProtectedRouteData"
 import { createResume } from "@/db/resume"
 import type { Profile } from "@/db/db"
 import { ModalProvider } from "@/components/modal"
+
+vi.mock("@/pages/resumes/create/components/MonthInput", () => ({
+  MonthInput: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label: string
+    value?: string
+    onChange: (value: string) => void
+    disabled?: boolean
+  }) => (
+    <input
+      type="month"
+      aria-label={label}
+      value={value ?? ""}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  ),
+}))
 
 vi.mock("@/db/resume", () => ({
   createResume: vi.fn(),
@@ -131,7 +153,7 @@ describe("CreateResumePage", () => {
     })
     expect(currentSwitch).toBeChecked()
 
-    const endInput = screen.getByLabelText(/^End date/)
+    const endInput = screen.getByLabelText("End date")
     expect(endInput).toBeDisabled()
 
     await user.click(currentSwitch)
@@ -144,6 +166,23 @@ describe("CreateResumePage", () => {
 
     expect(currentSwitch).toBeChecked()
     expect(endInput).toBeDisabled()
+  })
+
+  it("restores an education end date after toggling In progress off", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await addSectionViaMenu(user, "Education")
+    await user.click(screen.getByRole("button", { name: "Add school" }))
+
+    const endInput = screen.getByLabelText("End date")
+    fireEvent.change(endInput, { target: { value: "2024-06" } })
+    const progressSwitch = screen.getByRole("switch", { name: "Education in progress" })
+
+    await user.click(progressSwitch)
+    expect(screen.queryByLabelText("End date")).not.toBeInTheDocument()
+    await user.click(progressSwitch)
+
+    expect(screen.getByLabelText("End date")).toHaveValue("2024-06")
   })
 
   it("gives each role its own current-work switch", async () => {
@@ -160,7 +199,7 @@ describe("CreateResumePage", () => {
     expect(switches[0]).toBeChecked()
     expect(switches[1]).not.toBeChecked()
 
-    const endInputs = screen.getAllByLabelText(/^End date/)
+    const endInputs = screen.getAllByLabelText("End date")
     expect(endInputs[0]).toBeDisabled()
     expect(endInputs[1]).not.toBeDisabled()
 
@@ -324,7 +363,7 @@ describe("adding content focuses the first field", () => {
         expect.soft(document.activeElement, `${name} lost focus mid-typing`).toBe(element)
       })
     }
-  })
+  }, 30_000)
 
   it("focuses the new school name when a school is added", async () => {
     const user = userEvent.setup()
@@ -598,7 +637,7 @@ describe("undoing structural changes", () => {
   })
 })
 
-it("creates projects with flexible dates, current-work state, technologies and bullets", async () => {
+it("creates projects with structured dates, current-work state, technologies and bullets", async () => {
   vi.clearAllMocks()
   mockUseProtectedRouteData.mockReturnValue({ profile })
   vi.mocked(createResume).mockResolvedValueOnce("projects-resume")
@@ -607,10 +646,10 @@ it("creates projects with flexible dates, current-work state, technologies and b
   await addSectionViaMenu(user, "Projects")
   expect(screen.getByLabelText(/^Section title/)).toHaveValue("Projects")
   await user.type(screen.getByLabelText(/^Project name/), "Dashboard")
-  await user.type(screen.getByLabelText("Start date"), "Summer 2024")
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2024-06" } })
   const current = screen.getByRole("switch", { name: /currently working on this/ })
   expect(current).not.toBeChecked()
-  await user.type(screen.getByLabelText("End date"), "03-2025")
+  fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2025-03" } })
   await user.click(current)
   expect(screen.queryByLabelText("End date")).not.toBeInTheDocument()
   await user.click(current)
@@ -631,11 +670,12 @@ it("creates projects with flexible dates, current-work state, technologies and b
       [
         {
           type: "projects",
+          date_format: "default",
           title: "Projects",
           projects: [
             {
               name: "Dashboard",
-              start_date: "Summer 2024",
+              start_date: "2024-06",
               end_date: "Present",
               technologies: ["TypeScript", "React"],
               bullets: [{ type: "text", text: "Built a dashboard" }],

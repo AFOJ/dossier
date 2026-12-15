@@ -22,7 +22,11 @@ function writeRawRow(row: unknown) {
 
 // The pre-grouping schema reads only these seven flat fields and strips groups.
 const legacySettingsSchema = z.object({
-  ...appSettingsSchema.shape.documents.omit({ defaultCoverLetterTitleFormat: true }).shape,
+  ...appSettingsSchema.shape.documents.omit({
+    defaultCoverLetterTitleFormat: true,
+    resumeDateFormat: true,
+    coverLetterDateFormat: true,
+  }).shape,
   ...appSettingsSchema.shape.exports.shape,
 })
 
@@ -177,6 +181,8 @@ describe("settings compatibility", () => {
     })
     const stored = await db.settings.get(SETTINGS_ID)
     expect(parseStoredSettings(stored).documents).toEqual({
+      resumeDateFormat: "long",
+      coverLetterDateFormat: "long",
       defaultSyncProfile: true,
       defaultResumeTitleFormat: "",
       defaultCoverLetterTitleFormat: "{profile.role} Letter",

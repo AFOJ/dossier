@@ -7,6 +7,7 @@ interface GetValidProcessedEntityOptions {
   entityType: CacheEntityType
   entityId: string
   entityUpdatedAt: Date
+  formatKey?: string
 }
 
 interface SaveProcessedEntityOptions {
@@ -15,6 +16,7 @@ interface SaveProcessedEntityOptions {
   blob: Blob
   processedAt?: Date
   ttlMs?: number
+  formatKey?: string
 }
 
 function cacheKey(entityType: CacheEntityType, entityId: string): string {
@@ -24,7 +26,7 @@ function cacheKey(entityType: CacheEntityType, entityId: string): string {
 export async function getValidProcessedEntity(
   options: GetValidProcessedEntityOptions,
 ): Promise<EntityCacheEntry | null> {
-  const { entityType, entityId, entityUpdatedAt } = options
+  const { entityType, entityId, entityUpdatedAt, formatKey } = options
   const key = cacheKey(entityType, entityId)
   const entry = await db.entityCache.get(key)
 
@@ -35,7 +37,7 @@ export async function getValidProcessedEntity(
   const isFresh = entry.expiresAt.getTime() > Date.now()
   const isCurrent = entry.processedAt.getTime() >= entityUpdatedAt.getTime()
 
-  if (!isFresh || !isCurrent) {
+  if (!isFresh || !isCurrent || (formatKey !== undefined && entry.formatKey !== formatKey)) {
     await db.entityCache.delete(key)
     return null
   }
@@ -44,7 +46,7 @@ export async function getValidProcessedEntity(
 }
 
 export async function saveProcessedEntity(options: SaveProcessedEntityOptions): Promise<void> {
-  const { entityType, entityId, blob, processedAt, ttlMs } = options
+  const { entityType, entityId, blob, processedAt, ttlMs, formatKey } = options
   const savedAt = processedAt ?? new Date()
   const expiresAt = new Date(savedAt.getTime() + (ttlMs ?? CACHE_TTL_MS))
 
@@ -56,6 +58,7 @@ export async function saveProcessedEntity(options: SaveProcessedEntityOptions): 
     contentType: blob.type,
     processedAt: savedAt,
     expiresAt,
+    formatKey,
   })
 }
 

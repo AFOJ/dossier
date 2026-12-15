@@ -5,8 +5,21 @@ import { db } from "@/db/db"
 import type { CoverLetter } from "@/db/db"
 import { processCoverLetter } from "@/lib/api"
 import { downloadBlob } from "@/lib/download"
-import { upsertSettings } from "@/db/settings"
+import { DEFAULT_SETTINGS, upsertSettings } from "@/db/settings"
 import { useProcessedCoverLetter } from "@/pages/cover-letters/list/hooks/useProcessedCoverLetter"
+import { useSettings } from "@/hooks/useSettings"
+
+const settingsHookMock = vi.hoisted(() => ({
+  useSettings: vi.fn(),
+  real: null as unknown as typeof import("@/hooks/useSettings").useSettings,
+}))
+
+vi.mock("@/hooks/useSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useSettings")>()
+  settingsHookMock.real = actual.useSettings
+  settingsHookMock.useSettings.mockImplementation(actual.useSettings)
+  return { useSettings: settingsHookMock.useSettings }
+})
 
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -42,14 +55,44 @@ async function makeLetter(): Promise<CoverLetter> {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  settingsHookMock.useSettings.mockImplementation(settingsHookMock.real)
   await db.profiles.clear()
   await db.coverLetters.clear()
   await db.entityCache.clear()
+  await db.settings.clear()
 
   mockProcessCoverLetter.mockImplementation(() => Promise.resolve(PDF()))
 })
 
 describe("useProcessedCoverLetter", () => {
+  it("waits for stored settings before preparing a PDF", async () => {
+    settingsHookMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
+    const id = await createCoverLetter(
+      { title: "Dated letter", body: "<p>Hello</p>", date: "2026-09-17" },
+      { syncProfile: false, contact: null },
+    )
+    const letter = (await db.coverLetters.get(id))!
+    const { result, rerender } = renderHook(() => useProcessedCoverLetter(letter))
+
+    await result.current.download()
+    expect(result.current.status).toBe("loading")
+    expect(mockProcessCoverLetter).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    settingsHookMock.useSettings.mockReturnValue({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        documents: { ...DEFAULT_SETTINGS.documents, coverLetterDateFormat: "short" },
+      },
+      isLoaded: true,
+    })
+    rerender()
+
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(mockProcessCoverLetter).toHaveBeenCalledTimes(1)
+    expect(mockProcessCoverLetter.mock.calls[0][0].date).toBe("17 Sep 2026")
+  })
+
   it("processes the letter on mount and exposes a preview URL", async () => {
     const letter = await makeLetter()
 
@@ -157,6 +200,71 @@ describe("useProcessedCoverLetter", () => {
     expect(mockProcessCoverLetter).toHaveBeenCalledTimes(2)
   }, 20_000)
 
+  it("refreshes an open preview when the letter date format changes", async () => {
+    const letter = await makeLetter()
+    const { result } = renderHook(() => useProcessedCoverLetter(letter))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    await upsertSettings({ documents: { coverLetterDateFormat: "short" } })
+
+    await waitFor(() => expect(mockProcessCoverLetter).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+  }, 20_000)
+
+  it("retries a stale failure with the current format", async () => {
+    const id = await createCoverLetter(
+      { title: "Dated letter", body: "<p>Hello</p>", date: "2026-09-17" },
+      { syncProfile: false, contact: null },
+    )
+    const letter = (await db.coverLetters.get(id))!
+    let rejectFirst!: (error: Error) => void
+    mockProcessCoverLetter.mockReturnValueOnce(
+      new Promise<Blob>((_, reject) => {
+        rejectFirst = reject
+      }),
+    )
+
+    const { result } = renderHook(() => ({
+      preview: useProcessedCoverLetter(letter),
+      settings: useSettings().settings,
+    }))
+    await waitFor(() => expect(mockProcessCoverLetter).toHaveBeenCalledTimes(1))
+    await upsertSettings({ documents: { coverLetterDateFormat: "short" } })
+    await waitFor(() =>
+      expect(result.current.settings.documents.coverLetterDateFormat).toBe("short"),
+    )
+
+    rejectFirst(new Error("Old format failed"))
+    await waitFor(() => expect(result.current.preview.status).toBe("ready"))
+    expect(result.current.preview.error).toBeUndefined()
+    expect(mockProcessCoverLetter).toHaveBeenCalledTimes(2)
+    expect(mockProcessCoverLetter.mock.calls[0][0].date).toBe("17 September 2026")
+    expect(mockProcessCoverLetter.mock.calls[1][0].date).toBe("17 Sep 2026")
+    expect((await db.entityCache.get(`coverLetter:${letter.id!}`))?.formatKey).toBe(
+      "cover-letter:short",
+    )
+  }, 20_000)
+
+  it("does not export an old PDF after a failed format refresh, then exports a successful retry", async () => {
+    const letter = await makeLetter()
+    const { result } = renderHook(() => useProcessedCoverLetter(letter))
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+
+    mockProcessCoverLetter.mockRejectedValueOnce(new Error("Refresh failed"))
+    await upsertSettings({ documents: { coverLetterDateFormat: "short" } })
+    await waitFor(() => expect(result.current.status).toBe("error"))
+
+    mockProcessCoverLetter.mockRejectedValueOnce(new Error("Retry failed"))
+    await result.current.download()
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    const freshPdf = new Blob(["fresh"], { type: "application/pdf" })
+    mockProcessCoverLetter.mockResolvedValueOnce(freshPdf)
+    await result.current.download()
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(String), freshPdf)
+  }, 20_000)
+
   it("reports errors from processing and recovers via retry", async () => {
     mockProcessCoverLetter.mockRejectedValueOnce(
       new Error("Something went wrong while preparing the cover letter."),
@@ -167,6 +275,7 @@ describe("useProcessedCoverLetter", () => {
 
     await waitFor(() => expect(result.current.status).toBe("error"))
     expect(result.current.error?.message).toContain("Something went wrong")
+    expect(result.current.error?.code).toBe("PREPARATION_ERROR")
 
     // Retry (same path as the download action) recovers.
     mockProcessCoverLetter.mockResolvedValueOnce(PDF())
