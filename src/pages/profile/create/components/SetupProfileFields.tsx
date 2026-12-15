@@ -1,10 +1,13 @@
+import { Controller } from "react-hook-form"
 import { Field, Input } from "@/components/ui"
+import { PhoneNumberInput } from "@/components/ui/PhoneNumberInput"
 import { useProfileFieldContext } from "@/pages/profile/schema"
 import { SocialLinksFields } from "@/pages/profile/components/SocialLinksFields"
 
 export function SetupProfileFields({ step }: Readonly<{ step: number }>) {
   const {
     register,
+    control,
     formState: { errors },
   } = useProfileFieldContext()
   return (
@@ -55,13 +58,20 @@ export function SetupProfileFields({ step }: Readonly<{ step: number }>) {
                 {...register("email")}
               />
             </Field>
-            <Field label="Phone" inputId="phone">
-              <Input
-                id="phone"
-                type="tel"
-                autoComplete="tel"
-                placeholder="+44 7700 900000"
-                {...register("phone")}
+            <Field label="Phone" inputId="phone" error={errors.phone?.message}>
+              <Controller
+                name="phone"
+                control={control}
+                render={({ field }) => (
+                  <PhoneNumberInput
+                    id="phone"
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    inputRef={field.ref}
+                    invalid={Boolean(errors.phone)}
+                  />
+                )}
               />
             </Field>
           </div>

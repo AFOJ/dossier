@@ -2,6 +2,7 @@ import { getProfile } from "@/db/profile"
 import { getSettings } from "@/db/settings"
 import type { CoverLetter } from "@/db/db"
 import { formatCoverLetterDate } from "@/lib/coverLetterDate"
+import { formatPhoneForDocument } from "@/lib/documentPhone"
 
 export interface CoverLetterPayloadLink {
   label: string
@@ -73,7 +74,7 @@ function toContactPayload(contact: CoverLetter["contact"]): CoverLetterPayloadCo
     payload.email = email
   }
   if (phone) {
-    payload.phone = phone
+    payload.phone = formatPhoneForDocument(phone)
   }
   if (location) {
     payload.location = location

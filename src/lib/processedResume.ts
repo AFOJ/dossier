@@ -16,7 +16,7 @@ export async function ensureProcessedResume(
   format?: ResumeDateFormat,
 ): Promise<ProcessedResume> {
   const selectedFormat = format ?? (await getSettings()).documents.resumeDateFormat
-  const formatKey = `resume:${selectedFormat}`
+  const formatKey = `resume:v2:${selectedFormat}`
   const cached = await getValidProcessedEntity({
     entityType: "resume",
     entityId: resume.id!,

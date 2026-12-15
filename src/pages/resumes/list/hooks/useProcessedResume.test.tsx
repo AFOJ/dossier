@@ -132,6 +132,7 @@ describe("useProcessedResume", () => {
     )
 
     expect(result.current.status).toBe("loading")
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(1))
 
     const secondResume = await makeResume()
     mockProcessResume.mockResolvedValueOnce(PDF())
@@ -225,7 +226,7 @@ describe("useProcessedResume", () => {
     expect(mockProcessResume.mock.calls[1][0].sections[0]).toMatchObject({
       items: [{ date: "Feb 2025" }],
     })
-    expect((await db.entityCache.get(`resume:${resume.id!}`))?.formatKey).toBe("resume:short")
+    expect((await db.entityCache.get(`resume:${resume.id!}`))?.formatKey).toBe("resume:v2:short")
   }, 20_000)
 
   it("does not export an old PDF after a failed format refresh, then exports a successful retry", async () => {

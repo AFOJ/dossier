@@ -9,7 +9,7 @@ import { sanitizeCoverLetterBody } from "@/lib/coverLetterBody"
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 
 import {
-  coverLetterFormSchema,
+  createCoverLetterFormSchema,
   profileToContactValues,
   type CoverLetterFormData,
 } from "@/pages/cover-letters/create/hooks/useCreateCoverLetterForm"
@@ -22,7 +22,7 @@ export function useEditCoverLetterForm(letter: CoverLetter, profile: Profile) {
   const defaultValues = useMemo(() => toEditValues(letter, profile), [letter, profile])
 
   const form = useForm<CoverLetterFormData>({
-    resolver: zodResolver(coverLetterFormSchema),
+    resolver: zodResolver(createCoverLetterFormSchema(defaultValues.phone)),
     defaultValues,
   })
 

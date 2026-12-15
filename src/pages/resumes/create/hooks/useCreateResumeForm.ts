@@ -11,6 +11,7 @@ import { createResume } from "@/db/resume"
 import { DEFAULT_SETTINGS, type Settings } from "@/db/settings"
 import { renderTitle } from "@/lib/titleFormat"
 import { parseMonth } from "@/lib/documentDates"
+import { savedPhoneNumberError } from "@/lib/phoneNumber"
 
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 
@@ -32,268 +33,319 @@ const endDatePrecedesStart = (start: string, end: string) => {
     : (endMonth?.slice(0, 4) ?? end.trim()) < (startMonth?.slice(0, 4) ?? start.trim())
 }
 
-export const resumeFormSchema = z
-  .object({
-    title: z.string().min(1, "Title is required"),
-    tagIds: z.array(z.number().int().positive()),
-    syncProfile: z.boolean(),
-    fullName: z.string().optional(),
-    jobTitle: z.string().optional(),
-    location: z.string().optional(),
-    phone: z.string().optional(),
-    email: z.string().optional(),
-    socials: z.array(
-      z.object({
-        label: z.string(),
-        url: z.string(),
-      }),
-    ),
-    sections: z.array(resumeSectionSchema),
-  })
-  .superRefine((data, ctx) => {
-    if (data.syncProfile) {
-      return
-    }
-
-    if ((data.fullName ?? "").trim() === "") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["fullName"],
-        message: "Full name is required",
-      })
-    }
-
-    const email = data.email ?? ""
-    if (email !== "" && !z.email().safeParse(email).success) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["email"],
-        message: "Invalid email address",
-      })
-    }
-
-    data.socials.forEach((social, index) => {
-      if (social.label.trim() === "") {
-        ctx.addIssue({
-          code: "custom",
-          path: ["socials", index, "label"],
-          message: "Label is required",
-        })
-      }
-
-      if (!z.url().safeParse(social.url).success) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["socials", index, "url"],
-          message: "Must be a valid URL",
-        })
-      }
+export const createResumeFormSchema = (savedPhone?: string) =>
+  z
+    .object({
+      title: z.string().min(1, "Title is required"),
+      tagIds: z.array(z.number().int().positive()),
+      syncProfile: z.boolean(),
+      fullName: z.string().optional(),
+      jobTitle: z.string().optional(),
+      location: z.string().optional(),
+      phone: z.string().optional(),
+      email: z.string().optional(),
+      socials: z.array(
+        z.object({
+          label: z.string(),
+          url: z.string(),
+        }),
+      ),
+      sections: z.array(resumeSectionSchema),
     })
-  })
-  .superRefine((data, ctx) => {
-    const addSectionIssue = (sectionIndex: number, path: (string | number)[], message: string) => {
-      ctx.addIssue({
-        code: "custom",
-        path: ["sections", sectionIndex, ...path],
-        message,
+    .superRefine((data, ctx) => {
+      if (data.syncProfile) {
+        return
+      }
+
+      const phoneMessage = savedPhoneNumberError(data.phone ?? "", savedPhone)
+      if (phoneMessage) {
+        ctx.addIssue({ code: "custom", path: ["phone"], message: phoneMessage })
+      }
+
+      if ((data.fullName ?? "").trim() === "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fullName"],
+          message: "Full name is required",
+        })
+      }
+
+      const email = data.email ?? ""
+      if (email !== "" && !z.email().safeParse(email).success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["email"],
+          message: "Invalid email address",
+        })
+      }
+
+      data.socials.forEach((social, index) => {
+        if (social.label.trim() === "") {
+          ctx.addIssue({
+            code: "custom",
+            path: ["socials", index, "label"],
+            message: "Label is required",
+          })
+        }
+
+        if (!z.url().safeParse(social.url).success) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["socials", index, "url"],
+            message: "Must be a valid URL",
+          })
+        }
       })
-    }
+    })
+    .superRefine((data, ctx) => {
+      const addSectionIssue = (
+        sectionIndex: number,
+        path: (string | number)[],
+        message: string,
+      ) => {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sections", sectionIndex, ...path],
+          message,
+        })
+      }
 
-    data.sections.forEach((section, sectionIndex) => {
-      switch (section.type) {
-        case "paragraph": {
-          if (section.text.trim() === "") {
-            addSectionIssue(sectionIndex, ["text"], "Paragraph cannot be empty")
+      data.sections.forEach((section, sectionIndex) => {
+        switch (section.type) {
+          case "paragraph": {
+            if (section.text.trim() === "") {
+              addSectionIssue(sectionIndex, ["text"], "Paragraph cannot be empty")
+            }
+            break
           }
-          break
-        }
 
-        case "education": {
-          if (section.institutions.length === 0) {
-            addSectionIssue(
-              sectionIndex,
-              ["institutions"],
-              "Add at least one school to this section",
-            )
+          case "education": {
+            if (section.institutions.length === 0) {
+              addSectionIssue(
+                sectionIndex,
+                ["institutions"],
+                "Add at least one school to this section",
+              )
+            }
+
+            section.institutions.forEach((institution, institutionIndex) => {
+              for (const field of ["start_date", "end_date"] as const) {
+                const value = institution[field]
+                if (
+                  value.trim() &&
+                  !(field === "end_date" && value === "In progress") &&
+                  !isMonthOrYear(value)
+                ) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["institutions", institutionIndex, field],
+                    "Choose a month and year",
+                  )
+                }
+              }
+              if (institution.start_date.trim() && !institution.end_date.trim()) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["institutions", institutionIndex, "end_date"],
+                  "Choose an end date or mark in progress",
+                )
+              }
+              if (institution.name.trim() === "") {
+                addSectionIssue(
+                  sectionIndex,
+                  ["institutions", institutionIndex, "name"],
+                  "School is required",
+                )
+              }
+              if (institution.degree.trim() === "") {
+                addSectionIssue(
+                  sectionIndex,
+                  ["institutions", institutionIndex, "degree"],
+                  "Degree is required",
+                )
+              }
+            })
+            break
           }
 
-          section.institutions.forEach((institution, institutionIndex) => {
-            for (const field of ["start_date", "end_date"] as const) {
-              const value = institution[field]
+          case "skills": {
+            if (section.groups.length === 0) {
+              addSectionIssue(
+                sectionIndex,
+                ["groups"],
+                "Add at least one skill group to this section",
+              )
+            }
+
+            section.groups.forEach((group, groupIndex) => {
+              if (group.title.trim() === "") {
+                addSectionIssue(
+                  sectionIndex,
+                  ["groups", groupIndex, "title"],
+                  "Group title is required",
+                )
+              }
+              if (group.items.length === 0) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["groups", groupIndex, "items"],
+                  "Add at least one skill",
+                )
+              }
+            })
+            break
+          }
+
+          case "experience": {
+            if (section.companies.length === 0) {
+              addSectionIssue(
+                sectionIndex,
+                ["companies"],
+                "Add at least one company to this section",
+              )
+            }
+
+            section.companies.forEach((company, companyIndex) => {
+              if (company.company_name.trim() === "") {
+                addSectionIssue(
+                  sectionIndex,
+                  ["companies", companyIndex, "company_name"],
+                  "Company is required",
+                )
+              }
+
+              if (company.roles.length === 0) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["companies", companyIndex, "roles"],
+                  "Add at least one role to this company",
+                )
+              }
+
+              if (!isMonthOrYear(company.start_date)) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["companies", companyIndex, "start_date"],
+                  "Start date is required",
+                )
+              }
+
+              if (company.end_date !== undefined && !isMonthOrYear(company.end_date)) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["companies", companyIndex, "end_date"],
+                  "End date is required",
+                )
+              }
+
               if (
-                value.trim() &&
-                !(field === "end_date" && value === "In progress") &&
-                !isMonthOrYear(value)
+                company.end_date !== undefined &&
+                isMonthOrYear(company.end_date) &&
+                isMonthOrYear(company.start_date) &&
+                endDatePrecedesStart(company.start_date, company.end_date)
               ) {
                 addSectionIssue(
                   sectionIndex,
-                  ["institutions", institutionIndex, field],
-                  "Choose a month and year",
-                )
-              }
-            }
-            if (institution.start_date.trim() && !institution.end_date.trim()) {
-              addSectionIssue(
-                sectionIndex,
-                ["institutions", institutionIndex, "end_date"],
-                "Choose an end date or mark in progress",
-              )
-            }
-            if (institution.name.trim() === "") {
-              addSectionIssue(
-                sectionIndex,
-                ["institutions", institutionIndex, "name"],
-                "School is required",
-              )
-            }
-            if (institution.degree.trim() === "") {
-              addSectionIssue(
-                sectionIndex,
-                ["institutions", institutionIndex, "degree"],
-                "Degree is required",
-              )
-            }
-          })
-          break
-        }
-
-        case "skills": {
-          if (section.groups.length === 0) {
-            addSectionIssue(
-              sectionIndex,
-              ["groups"],
-              "Add at least one skill group to this section",
-            )
-          }
-
-          section.groups.forEach((group, groupIndex) => {
-            if (group.title.trim() === "") {
-              addSectionIssue(
-                sectionIndex,
-                ["groups", groupIndex, "title"],
-                "Group title is required",
-              )
-            }
-            if (group.items.length === 0) {
-              addSectionIssue(
-                sectionIndex,
-                ["groups", groupIndex, "items"],
-                "Add at least one skill",
-              )
-            }
-          })
-          break
-        }
-
-        case "experience": {
-          if (section.companies.length === 0) {
-            addSectionIssue(sectionIndex, ["companies"], "Add at least one company to this section")
-          }
-
-          section.companies.forEach((company, companyIndex) => {
-            if (company.company_name.trim() === "") {
-              addSectionIssue(
-                sectionIndex,
-                ["companies", companyIndex, "company_name"],
-                "Company is required",
-              )
-            }
-
-            if (company.roles.length === 0) {
-              addSectionIssue(
-                sectionIndex,
-                ["companies", companyIndex, "roles"],
-                "Add at least one role to this company",
-              )
-            }
-
-            if (!isMonthOrYear(company.start_date)) {
-              addSectionIssue(
-                sectionIndex,
-                ["companies", companyIndex, "start_date"],
-                "Start date is required",
-              )
-            }
-
-            if (company.end_date !== undefined && !isMonthOrYear(company.end_date)) {
-              addSectionIssue(
-                sectionIndex,
-                ["companies", companyIndex, "end_date"],
-                "End date is required",
-              )
-            }
-
-            if (
-              company.end_date !== undefined &&
-              isMonthOrYear(company.end_date) &&
-              isMonthOrYear(company.start_date) &&
-              endDatePrecedesStart(company.start_date, company.end_date)
-            ) {
-              addSectionIssue(
-                sectionIndex,
-                ["companies", companyIndex, "end_date"],
-                "End date cannot be before start date",
-              )
-            }
-
-            company.roles.forEach((role, roleIndex) => {
-              if (role.job_title.trim() === "") {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "job_title"],
-                  "Job title is required",
-                )
-              }
-
-              const hasStart = (role.start_date ?? "").trim() !== ""
-              if (hasStart && !isMonthOrYear(role.start_date!)) {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "start_date"],
-                  "Choose a month and year",
-                )
-              }
-              const endDateIsNonEmptyInvalid =
-                role.end_date !== undefined && role.end_date !== "" && !isMonthOrYear(role.end_date)
-              const hasValidEnd =
-                role.end_date !== undefined && role.end_date !== "" && isMonthOrYear(role.end_date)
-
-              if (endDateIsNonEmptyInvalid) {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "end_date"],
-                  "End date is required",
-                )
-              } else if (role.end_date === "" && hasStart) {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "end_date"],
-                  "End date is required",
-                )
-              } else if (!hasStart && hasValidEnd) {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "start_date"],
-                  "Start date is required when an end date is set",
-                )
-              } else if (
-                hasStart &&
-                hasValidEnd &&
-                role.end_date !== undefined &&
-                role.start_date !== undefined &&
-                isMonthOrYear(role.start_date) &&
-                isMonthOrYear(role.end_date) &&
-                endDatePrecedesStart(role.start_date, role.end_date)
-              ) {
-                addSectionIssue(
-                  sectionIndex,
-                  ["companies", companyIndex, "roles", roleIndex, "end_date"],
+                  ["companies", companyIndex, "end_date"],
                   "End date cannot be before start date",
                 )
               }
 
-              role.bullets.forEach((bullet, bulletIndex) => {
-                if (bullet.type === "text") {
+              company.roles.forEach((role, roleIndex) => {
+                if (role.job_title.trim() === "") {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "job_title"],
+                    "Job title is required",
+                  )
+                }
+
+                const hasStart = (role.start_date ?? "").trim() !== ""
+                if (hasStart && !isMonthOrYear(role.start_date!)) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "start_date"],
+                    "Choose a month and year",
+                  )
+                }
+                const endDateIsNonEmptyInvalid =
+                  role.end_date !== undefined &&
+                  role.end_date !== "" &&
+                  !isMonthOrYear(role.end_date)
+                const hasValidEnd =
+                  role.end_date !== undefined &&
+                  role.end_date !== "" &&
+                  isMonthOrYear(role.end_date)
+
+                if (endDateIsNonEmptyInvalid) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "end_date"],
+                    "End date is required",
+                  )
+                } else if (role.end_date === "" && hasStart) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "end_date"],
+                    "End date is required",
+                  )
+                } else if (!hasStart && hasValidEnd) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "start_date"],
+                    "Start date is required when an end date is set",
+                  )
+                } else if (
+                  hasStart &&
+                  hasValidEnd &&
+                  role.end_date !== undefined &&
+                  role.start_date !== undefined &&
+                  isMonthOrYear(role.start_date) &&
+                  isMonthOrYear(role.end_date) &&
+                  endDatePrecedesStart(role.start_date, role.end_date)
+                ) {
+                  addSectionIssue(
+                    sectionIndex,
+                    ["companies", companyIndex, "roles", roleIndex, "end_date"],
+                    "End date cannot be before start date",
+                  )
+                }
+
+                role.bullets.forEach((bullet, bulletIndex) => {
+                  if (bullet.type === "text") {
+                    if (bullet.text.trim() === "") {
+                      addSectionIssue(
+                        sectionIndex,
+                        [
+                          "companies",
+                          companyIndex,
+                          "roles",
+                          roleIndex,
+                          "bullets",
+                          bulletIndex,
+                          "text",
+                        ],
+                        "Bullet cannot be empty",
+                      )
+                    }
+                    return
+                  }
+
+                  if (bullet.title.trim() === "") {
+                    addSectionIssue(
+                      sectionIndex,
+                      [
+                        "companies",
+                        companyIndex,
+                        "roles",
+                        roleIndex,
+                        "bullets",
+                        bulletIndex,
+                        "title",
+                      ],
+                      "Bullet heading is required",
+                    )
+                  }
                   if (bullet.text.trim() === "") {
                     addSectionIssue(
                       sectionIndex,
@@ -306,96 +358,77 @@ export const resumeFormSchema = z
                         bulletIndex,
                         "text",
                       ],
-                      "Bullet cannot be empty",
+                      "Bullet text is required",
                     )
                   }
-                  return
-                }
-
-                if (bullet.title.trim() === "") {
-                  addSectionIssue(
-                    sectionIndex,
-                    [
-                      "companies",
-                      companyIndex,
-                      "roles",
-                      roleIndex,
-                      "bullets",
-                      bulletIndex,
-                      "title",
-                    ],
-                    "Bullet heading is required",
-                  )
-                }
-                if (bullet.text.trim() === "") {
-                  addSectionIssue(
-                    sectionIndex,
-                    ["companies", companyIndex, "roles", roleIndex, "bullets", bulletIndex, "text"],
-                    "Bullet text is required",
-                  )
-                }
+                })
               })
             })
-          })
-          break
-        }
-
-        case "projects": {
-          section.projects.forEach((project, projectIndex) => {
-            if (project.start_date?.trim() && !isMonthOrYear(project.start_date)) {
-              addSectionIssue(
-                sectionIndex,
-                ["projects", projectIndex, "start_date"],
-                "Choose a month and year",
-              )
-            }
-            if (
-              project.end_date?.trim() &&
-              !["Present", "In progress"].includes(project.end_date) &&
-              !isMonthOrYear(project.end_date)
-            ) {
-              addSectionIssue(
-                sectionIndex,
-                ["projects", projectIndex, "end_date"],
-                "Choose a month and year",
-              )
-            }
-          })
-          break
-        }
-
-        case "list": {
-          if (section.items.length === 0) {
-            addSectionIssue(sectionIndex, ["items"], "Add at least one item to this section")
+            break
           }
 
-          section.items.forEach((item, itemIndex) => {
-            if (item.date?.trim() && !isMonthOrYear(item.date)) {
-              addSectionIssue(sectionIndex, ["items", itemIndex, "date"], "Choose a month and year")
+          case "projects": {
+            section.projects.forEach((project, projectIndex) => {
+              if (project.start_date?.trim() && !isMonthOrYear(project.start_date)) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["projects", projectIndex, "start_date"],
+                  "Choose a month and year",
+                )
+              }
+              if (
+                project.end_date?.trim() &&
+                !["Present", "In progress"].includes(project.end_date) &&
+                !isMonthOrYear(project.end_date)
+              ) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["projects", projectIndex, "end_date"],
+                  "Choose a month and year",
+                )
+              }
+            })
+            break
+          }
+
+          case "list": {
+            if (section.items.length === 0) {
+              addSectionIssue(sectionIndex, ["items"], "Add at least one item to this section")
             }
-            if (item.url && (!item.title || item.title.trim() === "")) {
-              addSectionIssue(
-                sectionIndex,
-                ["items", itemIndex, "title"],
-                "Title is required when URL is provided",
-              )
-            }
-            if (!item.description || item.description.trim() === "") {
-              addSectionIssue(
-                sectionIndex,
-                ["items", itemIndex, "description"],
-                "Description is required",
-              )
-            }
-            if (item.url && !z.url().safeParse(item.url).success) {
-              addSectionIssue(sectionIndex, ["items", itemIndex, "url"], "Must be a valid URL")
-            }
-          })
-          break
+
+            section.items.forEach((item, itemIndex) => {
+              if (item.date?.trim() && !isMonthOrYear(item.date)) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["items", itemIndex, "date"],
+                  "Choose a month and year",
+                )
+              }
+              if (item.url && (!item.title || item.title.trim() === "")) {
+                addSectionIssue(
+                  sectionIndex,
+                  ["items", itemIndex, "title"],
+                  "Title is required when URL is provided",
+                )
+              }
+              if (!item.description || item.description.trim() === "") {
+                addSectionIssue(
+                  sectionIndex,
+                  ["items", itemIndex, "description"],
+                  "Description is required",
+                )
+              }
+              if (item.url && !z.url().safeParse(item.url).success) {
+                addSectionIssue(sectionIndex, ["items", itemIndex, "url"], "Must be a valid URL")
+              }
+            })
+            break
+          }
         }
-      }
+      })
     })
-  })
+
+export const resumeFormSchema = createResumeFormSchema()
 
 export type ResumeFormData = z.infer<typeof resumeFormSchema>
 

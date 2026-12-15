@@ -12,59 +12,68 @@ import { isValidCoverLetterDate } from "@/lib/coverLetterDate"
 import { DEFAULT_SETTINGS, type Settings } from "@/db/settings"
 import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 import { renderTitle } from "@/lib/titleFormat"
+import { savedPhoneNumberError } from "@/lib/phoneNumber"
 
-export const coverLetterFormSchema = z
-  .object({
-    title: z.string().min(1, "Title is required"),
-    tagIds: z.array(z.number().int().positive()),
-    subject: z.string().max(160, "Subject must be 160 characters or less").optional(),
-    date: z.string().optional(),
-    body: z.string().min(1, "Body is required"),
-    syncProfile: z.boolean(),
-    fullName: z.string().optional(),
-    jobTitle: z.string().optional(),
-    location: z.string().optional(),
-    phone: z.string().optional(),
-    email: z.string().optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (isCoverLetterBodyEmpty(data.body ?? "")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["body"],
-        message: "Body cannot be empty",
-      })
-    }
+export const createCoverLetterFormSchema = (savedPhone?: string) =>
+  z
+    .object({
+      title: z.string().min(1, "Title is required"),
+      tagIds: z.array(z.number().int().positive()),
+      subject: z.string().max(160, "Subject must be 160 characters or less").optional(),
+      date: z.string().optional(),
+      body: z.string().min(1, "Body is required"),
+      syncProfile: z.boolean(),
+      fullName: z.string().optional(),
+      jobTitle: z.string().optional(),
+      location: z.string().optional(),
+      phone: z.string().optional(),
+      email: z.string().optional(),
+    })
+    .superRefine((data, ctx) => {
+      if (isCoverLetterBodyEmpty(data.body ?? "")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["body"],
+          message: "Body cannot be empty",
+        })
+      }
 
-    if ((data.date ?? "").trim() !== "" && !isValidCoverLetterDate(data.date ?? "")) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["date"],
-        message: "Invalid date",
-      })
-    }
+      if ((data.date ?? "").trim() !== "" && !isValidCoverLetterDate(data.date ?? "")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["date"],
+          message: "Invalid date",
+        })
+      }
 
-    if (data.syncProfile) {
-      return
-    }
+      if (data.syncProfile) {
+        return
+      }
 
-    if ((data.fullName ?? "").trim() === "") {
-      ctx.addIssue({
-        code: "custom",
-        path: ["fullName"],
-        message: "Full name is required",
-      })
-    }
+      const phoneMessage = savedPhoneNumberError(data.phone ?? "", savedPhone)
+      if (phoneMessage) {
+        ctx.addIssue({ code: "custom", path: ["phone"], message: phoneMessage })
+      }
 
-    const email = data.email ?? ""
-    if (email !== "" && !z.email().safeParse(email).success) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["email"],
-        message: "Invalid email address",
-      })
-    }
-  })
+      if ((data.fullName ?? "").trim() === "") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fullName"],
+          message: "Full name is required",
+        })
+      }
+
+      const email = data.email ?? ""
+      if (email !== "" && !z.email().safeParse(email).success) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["email"],
+          message: "Invalid email address",
+        })
+      }
+    })
+
+export const coverLetterFormSchema = createCoverLetterFormSchema()
 
 export type CoverLetterFormData = z.infer<typeof coverLetterFormSchema>
 
