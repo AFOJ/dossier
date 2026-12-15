@@ -105,7 +105,20 @@ export default function CreateCoverLetterPage() {
           <Field
             label="Date"
             inputId="cover-letter-date"
-            description="Leave empty to omit the date."
+            description={
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>Leave empty to omit the date.</span>
+                <Tooltip content="Change the cover letter date format in Settings → Documents.">
+                  <button
+                    type="button"
+                    aria-label="Date format information"
+                    className="text-xs underline"
+                  >
+                    Date display ⓘ
+                  </button>
+                </Tooltip>
+              </span>
+            }
             error={form.formState.errors.date?.message}
           >
             <Controller
@@ -115,15 +128,6 @@ export default function CreateCoverLetterPage() {
                 <CoverLetterDateInput value={field.value} onChange={field.onChange} />
               )}
             />
-            <Tooltip content="Change the cover letter date format in Settings → Documents.">
-              <button
-                type="button"
-                aria-label="Date format information"
-                className="mt-1 text-xs underline"
-              >
-                Date display ⓘ
-              </button>
-            </Tooltip>
           </Field>
 
           <Field
