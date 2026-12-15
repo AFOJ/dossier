@@ -15,6 +15,13 @@ describe("phone number formatting", () => {
     expect(formatPhoneForDocument("+447700900123")).toBe("+44 7700 900123")
   })
 
+  it("keeps national punctuation without adding a trunk prefix", () => {
+    expect(formatPhoneForDocument("+14343434343")).toBe("+1 (434) 343-4343")
+    expect(formatPhoneForDocument("+33123456789")).toBe("+33 1 23 45 67 89")
+    expect(formatPhoneForDocument("+819012345678")).toBe("+81 90-1234-5678")
+    expect(formatPhoneForDocument("+61293744000")).toBe("+61 (2) 9374 4000")
+  })
+
   it("leaves older local numbers unchanged", () => {
     expect(formatPhoneForDocument("555-0100")).toBe("555-0100")
   })

@@ -1,15 +1,30 @@
-import { formatPhoneNumberIntl, parsePhoneNumber } from "react-phone-number-input"
-import { validatePhoneNumberLength } from "libphonenumber-js"
+import { parsePhoneNumber as parseInputPhoneNumber } from "react-phone-number-input"
+import { parsePhoneNumber, validatePhoneNumberLength } from "libphonenumber-js"
 
 export function parseInternationalPhone(value: string | null | undefined): string | undefined {
   const text = value?.trim()
   if (!text?.startsWith("+")) return undefined
-  return parsePhoneNumber(text)?.number
+  return parseInputPhoneNumber(text)?.number
 }
 
 export function formatPhoneForDocument(value: string): string {
   const number = parseInternationalPhone(value)
-  return number ? formatPhoneNumberIntl(number) : value
+  if (!number) return value
+
+  const parsed = parsePhoneNumber(number)
+  if (!parsed) return value
+
+  const national = parsed.formatNational()
+  const nationalDigits = national.replace(/\D/g, "")
+  if (!nationalDigits.endsWith(parsed.nationalNumber)) return parsed.formatInternational()
+
+  // The library supplies the local punctuation; remove only digits used as a national prefix.
+  let prefixDigits = nationalDigits.length - parsed.nationalNumber.length
+  const local = national
+    .replace(/\d/g, (digit) => (prefixDigits-- > 0 ? "" : digit))
+    .replace(/\(\s*\)/g, "")
+    .trim()
+  return `+${parsed.countryCallingCode} ${local}`
 }
 
 export function phoneNumberError(value: string): string | undefined {
