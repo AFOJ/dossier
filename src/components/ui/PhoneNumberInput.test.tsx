@@ -31,6 +31,8 @@ describe("PhoneNumberInput", () => {
 
     expect(screen.getByRole("textbox")).toHaveValue("07700 900123")
     expect(screen.getByTestId("stored")).toHaveTextContent("+447700900123")
+    await user.tab()
+    expect(screen.getByRole("textbox")).toHaveValue("7700 900123")
   })
 
   it("uses the selected country code for a different national format", async () => {
@@ -42,6 +44,18 @@ describe("PhoneNumberInput", () => {
 
     expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+1")
     expect(screen.getByTestId("stored")).toHaveTextContent("+12133734253")
+  })
+
+  it("does not keep extra punctuation in a US number", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "United States")
+    await user.type(screen.getByRole("textbox"), "((434) 343-4343)")
+    await user.tab()
+
+    expect(screen.getByRole("textbox")).toHaveValue("434 343 4343")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+14343434343")
   })
 
   it("finds a country by its calling code", async () => {
@@ -61,9 +75,10 @@ describe("PhoneNumberInput", () => {
 
     await chooseCountry(user, "United Kingdom")
     await user.type(screen.getByRole("textbox"), "07700900123")
+    await user.tab()
     const enteredDigits = (screen.getByRole("textbox") as HTMLInputElement).value.replace(/\D/g, "")
     expect(isAcceptablePhoneNumber(screen.getByTestId("stored").textContent ?? "")).toBe(true)
-    await chooseCountry(user, "United States")
+    await chooseCountry(user, "Zambia")
 
     expect((screen.getByRole("textbox") as HTMLInputElement).value.replace(/\D/g, "")).toBe(
       enteredDigits,

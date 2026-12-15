@@ -1,8 +1,5 @@
-import {
-  formatPhoneNumberIntl,
-  isPossiblePhoneNumber,
-  parsePhoneNumber,
-} from "react-phone-number-input"
+import { formatPhoneNumberIntl, parsePhoneNumber } from "react-phone-number-input"
+import { validatePhoneNumberLength } from "libphonenumber-js"
 
 export function parseInternationalPhone(value: string | null | undefined): string | undefined {
   const text = value?.trim()
@@ -15,8 +12,27 @@ export function formatPhoneForDocument(value: string): string {
   return number ? formatPhoneNumberIntl(number) : value
 }
 
-export function isAcceptablePhoneNumber(value: string): boolean {
+export function phoneNumberError(value: string): string | undefined {
   const text = value.trim()
   // The new input emits digits with a leading +. Keep older local strings usable.
-  return !/^\+\d+$/.test(text) || isPossiblePhoneNumber(text)
+  if (!/^\+\d+$/.test(text)) return undefined
+
+  switch (validatePhoneNumberLength(text)) {
+    case "TOO_SHORT":
+      return "Add more digits after the country code."
+    case "TOO_LONG":
+      return "Remove extra digits after the country code."
+    case "INVALID_LENGTH":
+      return "Check the number of digits for this country."
+    case "INVALID_COUNTRY":
+      return "Choose a supported country code."
+    case "NOT_A_NUMBER":
+      return "Enter a phone number after the country code."
+    default:
+      return undefined
+  }
+}
+
+export function isAcceptablePhoneNumber(value: string): boolean {
+  return !phoneNumberError(value)
 }

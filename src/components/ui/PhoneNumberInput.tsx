@@ -1,8 +1,11 @@
-import { forwardRef } from "react"
+import { useRef, useState } from "react"
 import { Combobox } from "@base-ui/react/combobox"
-import PhoneInput, {
+import PhoneInput from "react-phone-number-input/input"
+import {
   getCountryCallingCode,
+  getCountries,
   isSupportedCountry,
+  parsePhoneNumber,
   type Country,
 } from "react-phone-number-input"
 import { parseInternationalPhone } from "@/lib/phoneNumber"
@@ -17,7 +20,12 @@ type PhoneNumberInputProps = {
   invalid?: boolean
 }
 
-type CountryOption = { value?: Country; label: string }
+const countryNames = new Intl.DisplayNames(["en"], { type: "region" })
+const countries = getCountries().map((country) => ({
+  value: country,
+  label: countryNames.of(country) ?? country,
+  callingCode: `+${getCountryCallingCode(country)}`,
+}))
 
 function flag(country: Country): string {
   return String.fromCodePoint(...[...country].map((letter) => letter.charCodeAt(0) + 127397))
@@ -26,26 +34,13 @@ function flag(country: Country): string {
 function CountryCodeSelect({
   value,
   onChange,
-  options,
   disabled,
 }: {
-  value?: Country
-  onChange: (country?: Country) => void
-  options: CountryOption[]
+  value: Country
+  onChange: (country: Country) => void
   disabled?: boolean
 }) {
-  const code = value ? `+${getCountryCallingCode(value)}` : "+"
-  const countries = options.flatMap((option) =>
-    option.value
-      ? [
-          {
-            value: option.value,
-            label: option.label,
-            callingCode: `+${getCountryCallingCode(option.value)}`,
-          },
-        ]
-      : [],
-  )
+  const code = `+${getCountryCallingCode(value)}`
   const selected = countries.find((country) => country.value === value) ?? null
 
   return (
@@ -65,7 +60,7 @@ function CountryCodeSelect({
         className="flex min-h-[42px] min-w-[98px] shrink-0 items-center justify-center gap-1.5 border-r border-gray-300 px-2.5 text-sm font-medium leading-none text-gray-900 hover:bg-gray-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span aria-hidden="true" className="text-base leading-none">
-          {value ? flag(value) : "🌐"}
+          {flag(value)}
         </span>
         <span className="tabular-nums">{code}</span>
         <span
@@ -109,19 +104,6 @@ function CountryCodeSelect({
   )
 }
 
-const NumberField = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, ...props }, ref) => (
-    <input
-      {...props}
-      ref={ref}
-      className={cn(
-        "h-[42px] min-w-0 flex-1 bg-transparent px-3 py-2 text-base leading-normal text-gray-900 outline-none placeholder:text-gray-500",
-        className,
-      )}
-    />
-  ),
-)
-
 function defaultCountry(): Country {
   const region = navigator.language.split("-")[1]?.toUpperCase()
   return region && isSupportedCountry(region) ? region : "GB"
@@ -136,6 +118,12 @@ export function PhoneNumberInput({
   invalid,
 }: Readonly<PhoneNumberInputProps>) {
   const parsed = parseInternationalPhone(value)
+  const [country, setCountry] = useState<Country>(() => {
+    const storedCountry = parsed ? parsePhoneNumber(parsed)?.country : undefined
+    return storedCountry ?? defaultCountry()
+  })
+  const [inputRevision, setInputRevision] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
   const internationalDigits = /^\+\d*$/.test(value.trim())
   const legacy = Boolean(value.trim()) && !parsed && !internationalDigits
 
@@ -168,24 +156,40 @@ export function PhoneNumberInput({
   }
 
   return (
-    <PhoneInput
-      id={id}
-      type="tel"
-      autoComplete="tel"
-      placeholder="Phone number"
-      defaultCountry={defaultCountry()}
-      addInternationalOption={false}
-      countrySelectComponent={CountryCodeSelect}
-      inputComponent={NumberField}
+    <div
       className={cn(
-        "flex min-h-[42px] w-full items-center rounded-[10px] border border-gray-300 bg-white hover:border-gray-400 focus-within:border-gray-600 focus-within:ring-1 focus-within:ring-gray-600",
+        "flex min-h-[42px] w-full items-center overflow-hidden rounded-[10px] border border-gray-300 bg-white hover:border-gray-400 focus-within:border-gray-600 focus-within:ring-1 focus-within:ring-gray-600",
         invalid && "border-red-500",
       )}
-      value={parsed ?? (internationalDigits ? value : undefined)}
-      onChange={(number) => onChange(number ?? "")}
-      onBlur={onBlur}
-      disabled={disabled}
-      aria-invalid={invalid || undefined}
-    />
+    >
+      <CountryCodeSelect
+        value={country}
+        onChange={(nextCountry) => {
+          const digits = inputRef.current?.value.replace(/\D/g, "")
+          setCountry(nextCountry)
+          onChange(digits ? `+${getCountryCallingCode(nextCountry)}${digits}` : "")
+        }}
+        disabled={disabled}
+      />
+      <PhoneInput
+        key={inputRevision}
+        ref={inputRef}
+        id={id}
+        type="tel"
+        autoComplete="tel"
+        placeholder="Phone number"
+        country={country}
+        international
+        className="h-[42px] min-w-0 flex-1 bg-transparent px-3 py-2 text-base leading-normal text-gray-900 outline-none placeholder:text-gray-500"
+        value={parsed ?? (internationalDigits ? value : undefined)}
+        onChange={(number) => onChange(number ?? "")}
+        onBlur={() => {
+          setInputRevision((revision) => revision + 1)
+          onBlur?.()
+        }}
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+      />
+    </div>
   )
 }
