@@ -150,6 +150,7 @@ describe("useProcessedCoverLetter", () => {
     )
 
     expect(result.current.status).toBe("loading")
+    await waitFor(() => expect(mockProcessCoverLetter).toHaveBeenCalledTimes(1))
 
     const secondLetter = await makeLetter()
     mockProcessCoverLetter.mockResolvedValueOnce(PDF())

@@ -132,6 +132,7 @@ describe("useProcessedResume", () => {
     )
 
     expect(result.current.status).toBe("loading")
+    await waitFor(() => expect(mockProcessResume).toHaveBeenCalledTimes(1))
 
     const secondResume = await makeResume()
     mockProcessResume.mockResolvedValueOnce(PDF())
