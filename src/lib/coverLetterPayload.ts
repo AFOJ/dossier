@@ -2,7 +2,7 @@ import { getProfile } from "@/db/profile"
 import { getSettings } from "@/db/settings"
 import type { CoverLetter } from "@/db/db"
 import { formatCoverLetterDate } from "@/lib/coverLetterDate"
-import { formatPhoneForDocument } from "@/lib/phoneNumber"
+import { formatPhoneForDocument } from "@/lib/documentPhone"
 
 export interface CoverLetterPayloadLink {
   label: string

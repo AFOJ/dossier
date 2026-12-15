@@ -6,7 +6,7 @@ import {
   type ResumeDateFormat,
 } from "@/lib/documentDates"
 import { getProfile } from "@/db/profile"
-import { formatPhoneForDocument } from "@/lib/phoneNumber"
+import { formatPhoneForDocument } from "@/lib/documentPhone"
 import type {
   ExperienceCompanyRoleBullet,
   ResumeSection,

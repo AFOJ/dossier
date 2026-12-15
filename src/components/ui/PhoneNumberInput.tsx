@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react"
 import { Combobox } from "@base-ui/react/combobox"
 import PhoneInput from "react-phone-number-input/input"
 import {
@@ -8,6 +8,7 @@ import {
   parsePhoneNumber,
   type Country,
 } from "react-phone-number-input"
+import { AsYouType } from "libphonenumber-js"
 import { parseInternationalPhone } from "@/lib/phoneNumber"
 import { cn } from "@/utils"
 
@@ -109,6 +110,14 @@ function defaultCountry(): Country {
   return region && isSupportedCountry(region) ? region : "GB"
 }
 
+function countryFromInternational(value: string): Country | undefined {
+  if (!value.startsWith("+")) return undefined
+  const formatter = new AsYouType()
+  formatter.input(value)
+  const detected = formatter.getCountry()
+  return detected && isSupportedCountry(detected) ? detected : undefined
+}
+
 export function PhoneNumberInput({
   id,
   value,
@@ -123,9 +132,11 @@ export function PhoneNumberInput({
     return storedCountry ?? defaultCountry()
   })
   const [inputRevision, setInputRevision] = useState(0)
+  const [internationalEntry, setInternationalEntry] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const internationalDigits = /^\+\d*$/.test(value.trim())
   const legacy = Boolean(value.trim()) && !parsed && !internationalDigits
+  const selectedCountry = countryFromInternational(value) ?? country
 
   if (legacy) {
     return (
@@ -163,10 +174,12 @@ export function PhoneNumberInput({
       )}
     >
       <CountryCodeSelect
-        value={country}
+        value={selectedCountry}
         onChange={(nextCountry) => {
-          const digits = inputRef.current?.value.replace(/\D/g, "")
+          const currentNumber = internationalEntry ? parsePhoneNumber(value) : undefined
+          const digits = currentNumber?.nationalNumber ?? inputRef.current?.value.replace(/\D/g, "")
           setCountry(nextCountry)
+          setInternationalEntry(false)
           onChange(digits ? `+${getCountryCallingCode(nextCountry)}${digits}` : "")
         }}
         disabled={disabled}
@@ -178,12 +191,42 @@ export function PhoneNumberInput({
         type="tel"
         autoComplete="tel"
         placeholder="Phone number"
-        country={country}
-        international
+        country={internationalEntry ? undefined : selectedCountry}
+        international={internationalEntry ? undefined : true}
         className="h-[42px] min-w-0 flex-1 bg-transparent px-3 py-2 text-base leading-normal text-gray-900 outline-none placeholder:text-gray-500"
         value={parsed ?? (internationalDigits ? value : undefined)}
-        onChange={(number) => onChange(number ?? "")}
+        onChange={(number) => {
+          onChange(number ?? "")
+          if (internationalEntry && number) {
+            const detected = countryFromInternational(number)
+            if (detected) setCountry(detected)
+          }
+        }}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+          const input = inputRef.current
+          const replacingAll =
+            input?.selectionStart === 0 && input.selectionEnd === input.value.length
+          if (event.key === "+" && (!input?.value || replacingAll)) {
+            event.preventDefault()
+            setInternationalEntry(true)
+            onChange("")
+          }
+        }}
+        onPaste={(event: ClipboardEvent<HTMLInputElement>) => {
+          const pasted = event.clipboardData.getData("text").trim()
+          if (!pasted.startsWith("+")) return
+          event.preventDefault()
+          const number = parseInternationalPhone(pasted)
+          const detected = countryFromInternational(pasted)
+          if (detected) setCountry(detected)
+          setInternationalEntry(!number || !detected)
+          onChange(number ?? pasted.replace(/[^+\d]/g, ""))
+          setInputRevision((revision) => revision + 1)
+        }}
         onBlur={() => {
+          if (internationalEntry && countryFromInternational(value)) {
+            setInternationalEntry(false)
+          }
           setInputRevision((revision) => revision + 1)
           onBlur?.()
         }}

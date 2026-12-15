@@ -69,6 +69,53 @@ describe("PhoneNumberInput", () => {
     expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+260")
   })
 
+  it("detects the country when an international number is pasted", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await user.click(screen.getByRole("textbox"))
+    await user.paste("+2347040248050")
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+    expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+  })
+
+  it("updates the picker when a saved international number loads", () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<PhoneNumberInput id="phone" value="" onChange={onChange} />)
+
+    rerender(<PhoneNumberInput id="phone" value="+2347040248050" onChange={onChange} />)
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+    expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
+  })
+
+  it("detects the country while an international number is typed", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await user.type(screen.getByRole("textbox"), "+2347040248050")
+    await user.tab()
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+    expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+  })
+
+  it("replaces a selected local number with an international number", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await user.type(screen.getByRole("textbox"), "07700900123")
+    await user.keyboard("{Control>}a{/Control}")
+    await user.keyboard("+2347040248050")
+    await user.tab()
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+  })
+
   it("keeps the entered digits when the country changes", async () => {
     const user = userEvent.setup()
     render(<EditablePhone />)

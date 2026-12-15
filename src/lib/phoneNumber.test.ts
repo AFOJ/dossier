@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
-import {
-  formatPhoneForDocument,
-  isAcceptablePhoneNumber,
-  parseInternationalPhone,
-  phoneNumberError,
-} from "./phoneNumber"
+import { isAcceptablePhoneNumber, parseInternationalPhone, phoneNumberError } from "./phoneNumber"
+import { formatPhoneForDocument } from "./documentPhone"
 
 describe("phone number formatting", () => {
   it("normalises international input for storage", () => {
@@ -20,6 +16,10 @@ describe("phone number formatting", () => {
     expect(formatPhoneForDocument("+33123456789")).toBe("+33 1 23 45 67 89")
     expect(formatPhoneForDocument("+819012345678")).toBe("+81 90-1234-5678")
     expect(formatPhoneForDocument("+61293744000")).toBe("+61 (2) 9374 4000")
+  })
+
+  it("repairs a saved number with a repeated calling code in the PDF", () => {
+    expect(formatPhoneForDocument("+2342347040248050")).toBe("+234 704 024 8050")
   })
 
   it("leaves older local numbers unchanged", () => {
