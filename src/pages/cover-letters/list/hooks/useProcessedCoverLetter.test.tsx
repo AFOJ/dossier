@@ -241,7 +241,7 @@ describe("useProcessedCoverLetter", () => {
     expect(mockProcessCoverLetter.mock.calls[0][0].date).toBe("17 September 2026")
     expect(mockProcessCoverLetter.mock.calls[1][0].date).toBe("17 Sep 2026")
     expect((await db.entityCache.get(`coverLetter:${letter.id!}`))?.formatKey).toBe(
-      "cover-letter:short",
+      "cover-letter:v2:short",
     )
   }, 20_000)
 

@@ -15,7 +15,7 @@ export async function ensureProcessedCoverLetter(
   format?: "short" | "long",
 ): Promise<ProcessedCoverLetter> {
   const selectedFormat = format ?? (await getSettings()).documents.coverLetterDateFormat
-  const formatKey = `cover-letter:${selectedFormat}`
+  const formatKey = `cover-letter:v2:${selectedFormat}`
   const cached = await getValidProcessedEntity({
     entityType: "coverLetter",
     entityId: letter.id!,

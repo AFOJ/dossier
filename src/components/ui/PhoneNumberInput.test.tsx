@@ -17,7 +17,7 @@ function EditablePhone() {
 
 async function chooseCountry(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole("combobox", { name: "Country calling code" }))
-  await user.type(screen.getByRole("combobox", { name: "Search countries" }), name)
+  await user.type(await screen.findByRole("combobox", { name: "Search countries" }), name)
   await user.click(screen.getByRole("option", { name: new RegExp(name) }))
 }
 
@@ -79,6 +79,28 @@ describe("PhoneNumberInput", () => {
     expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
     expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
     expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+    expect(screen.getByRole("textbox")).toHaveFocus()
+  })
+
+  it("keeps an explicitly chosen country with a shared calling code", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "Canada")
+    await user.type(screen.getByRole("textbox"), "4165550123")
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("🇨🇦")
+  })
+
+  it("remembers a country loaded after mount when the number is cleared", async () => {
+    const onChange = vi.fn()
+    const { rerender } = render(<PhoneNumberInput id="phone" value="" onChange={onChange} />)
+
+    rerender(<PhoneNumberInput id="phone" value="+2347040248050" onChange={onChange} />)
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+
+    rerender(<PhoneNumberInput id="phone" value="" onChange={onChange} />)
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
   })
 
   it("detects a calling code pasted without a plus sign", async () => {
@@ -174,7 +196,7 @@ describe("PhoneNumberInput", () => {
     expect(isAcceptablePhoneNumber(screen.getByTestId("stored").textContent ?? "")).toBe(false)
   })
 
-  it("preserves an unrecognised saved number until it is replaced", async () => {
+  it("allows an unrecognised saved number to be edited or replaced", async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     const { rerender } = render(
@@ -183,6 +205,8 @@ describe("PhoneNumberInput", () => {
 
     expect(screen.getByRole("textbox")).toHaveValue("555-0100")
     expect(screen.getByText(/Saved number/)).toBeInTheDocument()
+    await user.type(screen.getByRole("textbox"), "1")
+    expect(onChange).toHaveBeenCalledWith("555-01001")
     await user.click(screen.getByRole("button", { name: "Replace" }))
     expect(onChange).toHaveBeenCalledWith("")
 

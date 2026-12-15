@@ -11,7 +11,7 @@ import { releaseUnsavedChangesGuard } from "@/lib/unsavedChangesGuard"
 import { useUndoHistory } from "@/hooks/useUndoHistory"
 import {
   createSectionMutations,
-  resumeFormSchema,
+  createResumeFormSchema,
   type FormSection,
   type ResumeFormData,
 } from "@/pages/resumes/create/hooks/useCreateResumeForm"
@@ -27,7 +27,7 @@ export function useEditResumeForm(resume: Resume, profile: Profile) {
   const defaultValues = useMemo(() => toEditValues(resume, profile), [resume, profile])
 
   const form = useForm<ResumeFormData>({
-    resolver: zodResolver(resumeFormSchema),
+    resolver: zodResolver(createResumeFormSchema(defaultValues.phone)),
     defaultValues,
   })
 

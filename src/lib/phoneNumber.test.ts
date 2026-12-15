@@ -6,7 +6,8 @@ import {
   phoneNumberError,
 } from "./phoneNumber"
 import { formatPhoneForDocument } from "./documentPhone"
-import { profileSchema } from "@/pages/profile/schema"
+import { createProfileSchema, profileSchema } from "@/pages/profile/schema"
+import { createCoverLetterFormSchema } from "@/pages/cover-letters/create/hooks/useCreateCoverLetterForm"
 
 describe("phone number formatting", () => {
   it("normalises international input for storage", () => {
@@ -33,10 +34,39 @@ describe("phone number formatting", () => {
   })
 
   it("rejects incomplete new numbers without invalidating older formats", () => {
+    expect(isAcceptablePhoneNumber("+")).toBe(false)
     expect(isAcceptablePhoneNumber("+44")).toBe(false)
     expect(isAcceptablePhoneNumber("+447700900123")).toBe(true)
     expect(isAcceptablePhoneNumber("555-0100")).toBe(true)
     expect(isAcceptablePhoneNumber("+1 (555) 000-0000")).toBe(true)
+  })
+
+  it("keeps an unchanged saved number during unrelated profile edits", () => {
+    const data = {
+      fullName: "Ada Lovelace",
+      location: "London",
+      jobTitle: "Engineer",
+      phone: "+44",
+      email: "",
+      socials: [],
+    }
+    expect(createProfileSchema("+44").safeParse(data).success).toBe(true)
+    expect(createProfileSchema("+44").safeParse({ ...data, phone: "+45" }).success).toBe(false)
+  })
+
+  it("ignores hidden synced contact phone validation", () => {
+    const data = {
+      title: "Letter",
+      tagIds: [],
+      body: "Hello",
+      syncProfile: true,
+      phone: "+44",
+    }
+    expect(createCoverLetterFormSchema().safeParse(data).success).toBe(true)
+    expect(
+      createCoverLetterFormSchema().safeParse({ ...data, syncProfile: false, fullName: "Ada" })
+        .success,
+    ).toBe(false)
   })
 
   it("explains why a country-coded number cannot be used", () => {

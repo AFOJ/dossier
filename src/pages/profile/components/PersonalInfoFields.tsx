@@ -35,6 +35,7 @@ export function PersonalInfoFields() {
                 value={field.value ?? ""}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
+                inputRef={field.ref}
                 invalid={Boolean(errors.phone)}
               />
             )}

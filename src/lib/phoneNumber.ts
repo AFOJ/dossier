@@ -32,6 +32,7 @@ export function inferPastedInternationalPhone(
 
 export function phoneNumberError(value: string): string | undefined {
   const text = value.trim()
+  if (text === "+") return "Enter a phone number after the country code."
   // The new input emits digits with a leading +. Keep older local strings usable.
   if (!/^\+\d+$/.test(text)) return undefined
 
@@ -71,6 +72,10 @@ export function phoneNumberError(value: string): string | undefined {
     default:
       return undefined
   }
+}
+
+export function savedPhoneNumberError(value: string, savedValue?: string): string | undefined {
+  return value === savedValue ? undefined : phoneNumberError(value)
 }
 
 export function isAcceptablePhoneNumber(value: string): boolean {

@@ -4,7 +4,7 @@ import { useRevalidator } from "react-router-dom"
 import { zodResolver } from "@hookform/resolvers/zod"
 import type { Profile } from "@/db/db"
 import { upsertProfile } from "@/db/profile"
-import { profileSchema, type ProfileFormData } from "@/pages/profile/schema"
+import { createProfileSchema, type ProfileFormData } from "@/pages/profile/schema"
 import { useToast } from "@/components/toast"
 
 export function toProfileFormData(profile: Profile): ProfileFormData {
@@ -29,7 +29,7 @@ export function useEditProfileForm(profile: Profile) {
   const defaultValues = useMemo(() => toProfileFormData(profile), [profile])
 
   const form = useForm<ProfileFormData>({
-    resolver: zodResolver(profileSchema),
+    resolver: zodResolver(createProfileSchema(profile.phone ?? "")),
     defaultValues,
   })
 

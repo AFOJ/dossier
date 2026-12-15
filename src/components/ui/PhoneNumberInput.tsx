@@ -19,6 +19,7 @@ type PhoneNumberInputProps = {
   onBlur?: () => void
   disabled?: boolean
   invalid?: boolean
+  inputRef?: (node: HTMLInputElement | null) => void
 }
 
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" })
@@ -106,7 +107,12 @@ function CountryCodeSelect({
 }
 
 function defaultCountry(): Country {
-  const region = navigator.language.split("-")[1]?.toUpperCase()
+  let region: string | undefined
+  try {
+    region = new Intl.Locale(navigator.language).region?.toUpperCase()
+  } catch {
+    // Browser language can be an invalid or incomplete locale.
+  }
   return region && isSupportedCountry(region) ? region : "GB"
 }
 
@@ -125,18 +131,39 @@ export function PhoneNumberInput({
   onBlur,
   disabled,
   invalid,
+  inputRef: formRef,
 }: Readonly<PhoneNumberInputProps>) {
   const parsed = parseInternationalPhone(value)
   const [country, setCountry] = useState<Country>(() => {
-    const storedCountry = parsed ? parsePhoneNumber(parsed)?.country : undefined
+    const storedCountry = parsed
+      ? parsePhoneNumber(parsed)?.country
+      : countryFromInternational(value)
     return storedCountry ?? defaultCountry()
   })
   const [inputRevision, setInputRevision] = useState(0)
   const [internationalEntry, setInternationalEntry] = useState(false)
+  const [lastValue, setLastValue] = useState(value)
+  const [lastEmittedValue, setLastEmittedValue] = useState<string | undefined>(undefined)
   const inputRef = useRef<HTMLInputElement>(null)
+  const setInputRef = (node: HTMLInputElement | null) => {
+    inputRef.current = node
+    formRef?.(node)
+  }
+  const emitChange = (nextValue: string) => {
+    setLastEmittedValue(nextValue)
+    onChange(nextValue)
+  }
+  if (value !== lastValue) {
+    setLastValue(value)
+    if (value !== lastEmittedValue) {
+      const detected = countryFromInternational(value)
+      if (detected) setCountry(detected)
+    }
+  }
   const internationalDigits = /^\+\d*$/.test(value.trim())
   const legacy = Boolean(value.trim()) && !parsed && !internationalDigits
-  const selectedCountry = countryFromInternational(value) ?? country
+  const selectedCountry =
+    value === lastEmittedValue ? country : (countryFromInternational(value) ?? country)
 
   if (legacy) {
     return (
@@ -146,21 +173,24 @@ export function PhoneNumberInput({
             id={id}
             type="tel"
             value={value}
-            readOnly
+            onChange={(event) => emitChange(event.target.value)}
+            onBlur={onBlur}
+            ref={setInputRef}
+            disabled={disabled}
             aria-invalid={invalid || undefined}
             className="min-w-0 flex-1 bg-transparent px-1 text-base text-gray-900 outline-none"
           />
           <button
             type="button"
             className="shrink-0 rounded px-2 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-600"
-            onClick={() => onChange("")}
+            onClick={() => emitChange("")}
             disabled={disabled}
           >
             Replace
           </button>
         </div>
         <p className="mt-1 text-xs text-gray-600">
-          Saved number. Replace it to add a country code.
+          Saved number. Add a country code to use standard formatting.
         </p>
       </div>
     )
@@ -180,13 +210,13 @@ export function PhoneNumberInput({
           const digits = currentNumber?.nationalNumber ?? inputRef.current?.value.replace(/\D/g, "")
           setCountry(nextCountry)
           setInternationalEntry(false)
-          onChange(digits ? `+${getCountryCallingCode(nextCountry)}${digits}` : "")
+          emitChange(digits ? `+${getCountryCallingCode(nextCountry)}${digits}` : "")
         }}
         disabled={disabled}
       />
       <PhoneInput
         key={inputRevision}
-        ref={inputRef}
+        ref={setInputRef}
         id={id}
         type="tel"
         autoComplete="tel"
@@ -196,7 +226,7 @@ export function PhoneNumberInput({
         className="h-[42px] min-w-0 flex-1 bg-transparent px-3 py-2 text-base leading-normal text-gray-900 outline-none placeholder:text-gray-500"
         value={parsed ?? (internationalDigits ? value : undefined)}
         onChange={(number) => {
-          onChange(number ?? "")
+          emitChange(number ?? "")
           if (internationalEntry && number) {
             const detected = countryFromInternational(number)
             if (detected) setCountry(detected)
@@ -209,7 +239,7 @@ export function PhoneNumberInput({
           if (event.key === "+" && (!input?.value || replacingAll)) {
             event.preventDefault()
             setInternationalEntry(true)
-            onChange("")
+            emitChange("")
           }
         }}
         onPaste={(event: ClipboardEvent<HTMLInputElement>) => {
@@ -223,8 +253,7 @@ export function PhoneNumberInput({
           const detected = countryFromInternational(number ?? pasted)
           if (detected) setCountry(detected)
           setInternationalEntry(!number || !detected)
-          onChange(number ?? pasted.replace(/[^+\d]/g, ""))
-          setInputRevision((revision) => revision + 1)
+          emitChange(number ?? pasted.replace(/[^+\d]/g, ""))
         }}
         onBlur={() => {
           if (internationalEntry && countryFromInternational(value)) {

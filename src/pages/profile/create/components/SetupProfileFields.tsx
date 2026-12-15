@@ -68,6 +68,7 @@ export function SetupProfileFields({ step }: Readonly<{ step: number }>) {
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
+                    inputRef={field.ref}
                     invalid={Boolean(errors.phone)}
                   />
                 )}
