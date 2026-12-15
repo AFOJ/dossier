@@ -34,7 +34,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [isDownloading, setIsDownloading] = useState(false)
 
-  const { settings } = useSettings()
+  const { settings, isLoaded } = useSettings()
   const dateFormat = settings.documents.resumeDateFormat
 
   const urlRef = useRef<string | undefined>(undefined)
@@ -56,6 +56,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   }, [])
 
   const load = useCallback<() => Promise<Blob | undefined>>(() => {
+    if (!isLoaded) return Promise.resolve(undefined)
     if (inFlightRef.current) {
       return inFlightRef.current
     }
@@ -110,7 +111,7 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
     })
     inFlightRef.current = promise
     return promise
-  }, [])
+  }, [isLoaded])
 
   // Re-run when the resume's meaningful identity changes (e.g. after an
   // edit bumps updatedAt) — ensureProcessedResume then sees an invalidated
@@ -118,12 +119,12 @@ export function useProcessedResume(resume: Resume): UseProcessedResumeResult {
   // render because loads only ever happen inside this effect.
   useEffect(() => {
     resumeRef.current = resume
-    void load()
+    if (isLoaded) void load()
     // `resume` is deliberately not a dependency: object identity changes on
     // every parent render, while (resumeId, resumeUpdatedAt) capture any
     // real content change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, resumeId, resumeUpdatedAt, dateFormat])
+  }, [load, resumeId, resumeUpdatedAt, dateFormat, isLoaded])
 
   const download = useCallback(async () => {
     setIsDownloading(true)

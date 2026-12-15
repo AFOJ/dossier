@@ -5,9 +5,21 @@ import { db } from "@/db/db"
 import type { CoverLetter } from "@/db/db"
 import { processCoverLetter } from "@/lib/api"
 import { downloadBlob } from "@/lib/download"
-import { upsertSettings } from "@/db/settings"
+import { DEFAULT_SETTINGS, upsertSettings } from "@/db/settings"
 import { useProcessedCoverLetter } from "@/pages/cover-letters/list/hooks/useProcessedCoverLetter"
 import { useSettings } from "@/hooks/useSettings"
+
+const settingsHookMock = vi.hoisted(() => ({
+  useSettings: vi.fn(),
+  real: null as unknown as typeof import("@/hooks/useSettings").useSettings,
+}))
+
+vi.mock("@/hooks/useSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useSettings")>()
+  settingsHookMock.real = actual.useSettings
+  settingsHookMock.useSettings.mockImplementation(actual.useSettings)
+  return { useSettings: settingsHookMock.useSettings }
+})
 
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -43,6 +55,7 @@ async function makeLetter(): Promise<CoverLetter> {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  settingsHookMock.useSettings.mockImplementation(settingsHookMock.real)
   await db.profiles.clear()
   await db.coverLetters.clear()
   await db.entityCache.clear()
@@ -52,6 +65,34 @@ beforeEach(async () => {
 })
 
 describe("useProcessedCoverLetter", () => {
+  it("waits for stored settings before preparing a PDF", async () => {
+    settingsHookMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
+    const id = await createCoverLetter(
+      { title: "Dated letter", body: "<p>Hello</p>", date: "2026-09-17" },
+      { syncProfile: false, contact: null },
+    )
+    const letter = (await db.coverLetters.get(id))!
+    const { result, rerender } = renderHook(() => useProcessedCoverLetter(letter))
+
+    await result.current.download()
+    expect(result.current.status).toBe("loading")
+    expect(mockProcessCoverLetter).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    settingsHookMock.useSettings.mockReturnValue({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        documents: { ...DEFAULT_SETTINGS.documents, coverLetterDateFormat: "short" },
+      },
+      isLoaded: true,
+    })
+    rerender()
+
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(mockProcessCoverLetter).toHaveBeenCalledTimes(1)
+    expect(mockProcessCoverLetter.mock.calls[0][0].date).toBe("17 Sep 2026")
+  })
+
   it("processes the letter on mount and exposes a preview URL", async () => {
     const letter = await makeLetter()
 

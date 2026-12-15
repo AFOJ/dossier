@@ -5,9 +5,21 @@ import { db } from "@/db/db"
 import type { Resume } from "@/db/db"
 import { processResume } from "@/lib/api"
 import { downloadBlob } from "@/lib/download"
-import { upsertSettings } from "@/db/settings"
+import { DEFAULT_SETTINGS, upsertSettings } from "@/db/settings"
 import { useProcessedResume } from "@/pages/resumes/list/hooks/useProcessedResume"
 import { useSettings } from "@/hooks/useSettings"
+
+const settingsHookMock = vi.hoisted(() => ({
+  useSettings: vi.fn(),
+  real: null as unknown as typeof import("@/hooks/useSettings").useSettings,
+}))
+
+vi.mock("@/hooks/useSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/hooks/useSettings")>()
+  settingsHookMock.real = actual.useSettings
+  settingsHookMock.useSettings.mockImplementation(actual.useSettings)
+  return { useSettings: settingsHookMock.useSettings }
+})
 
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
@@ -38,6 +50,7 @@ async function makeResume(): Promise<Resume> {
 
 beforeEach(async () => {
   vi.clearAllMocks()
+  settingsHookMock.useSettings.mockImplementation(settingsHookMock.real)
   await db.profiles.clear()
   await db.resumes.clear()
   await db.entityCache.clear()
@@ -47,6 +60,35 @@ beforeEach(async () => {
 })
 
 describe("useProcessedResume", () => {
+  it("waits for stored settings before preparing a PDF", async () => {
+    settingsHookMock.useSettings.mockReturnValue({ settings: DEFAULT_SETTINGS, isLoaded: false })
+    const id = await createResume("Dates", [
+      { type: "list", title: "Timeline", items: [{ description: "Entry", date: "2025-02" }] },
+    ])
+    const resume = (await db.resumes.get(id))!
+    const { result, rerender } = renderHook(() => useProcessedResume(resume))
+
+    await result.current.download()
+    expect(result.current.status).toBe("loading")
+    expect(mockProcessResume).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+
+    settingsHookMock.useSettings.mockReturnValue({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        documents: { ...DEFAULT_SETTINGS.documents, resumeDateFormat: "short" },
+      },
+      isLoaded: true,
+    })
+    rerender()
+
+    await waitFor(() => expect(result.current.status).toBe("ready"))
+    expect(mockProcessResume).toHaveBeenCalledTimes(1)
+    expect(mockProcessResume.mock.calls[0][0].sections[0]).toMatchObject({
+      items: [{ date: "Feb 2025" }],
+    })
+  })
+
   it("processes the resume on mount and exposes a preview URL", async () => {
     const resume = await makeResume()
 

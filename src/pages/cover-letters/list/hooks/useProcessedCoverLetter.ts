@@ -25,7 +25,7 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
   const [error, setError] = useState<ApiError | undefined>(undefined)
   const [isDownloading, setIsDownloading] = useState(false)
 
-  const { settings } = useSettings()
+  const { settings, isLoaded } = useSettings()
   const dateFormat = settings.documents.coverLetterDateFormat
 
   const urlRef = useRef<string | undefined>(undefined)
@@ -46,6 +46,7 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
   }, [])
 
   const load = useCallback<() => Promise<Blob | undefined>>(() => {
+    if (!isLoaded) return Promise.resolve(undefined)
     if (inFlightRef.current) {
       return inFlightRef.current
     }
@@ -103,13 +104,13 @@ export function useProcessedCoverLetter(letter: CoverLetter): UseProcessedCoverL
     })
     inFlightRef.current = promise
     return promise
-  }, [])
+  }, [isLoaded])
 
   useEffect(() => {
     letterRef.current = letter
-    void load()
+    if (isLoaded) void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, letterId, letterUpdatedAt, dateFormat])
+  }, [load, letterId, letterUpdatedAt, dateFormat, isLoaded])
 
   const download = useCallback(async () => {
     setIsDownloading(true)
