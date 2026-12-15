@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { isAcceptablePhoneNumber, parseInternationalPhone, phoneNumberError } from "./phoneNumber"
+import {
+  inferPastedInternationalPhone,
+  isAcceptablePhoneNumber,
+  parseInternationalPhone,
+  phoneNumberError,
+} from "./phoneNumber"
 import { formatPhoneForDocument } from "./documentPhone"
+import { profileSchema } from "@/pages/profile/schema"
 
 describe("phone number formatting", () => {
   it("normalises international input for storage", () => {
@@ -35,7 +41,37 @@ describe("phone number formatting", () => {
 
   it("explains why a country-coded number cannot be used", () => {
     expect(phoneNumberError("+1434")).toBe("Add more digits after the country code.")
-    expect(phoneNumberError("+144444444444444")).toBe("Remove extra digits after the country code.")
+    expect(phoneNumberError("+144444444444444")).toBe("This phone number has too many digits.")
     expect(phoneNumberError("+14343434343")).toBeUndefined()
+  })
+
+  it("infers a pasted calling code but retains ordinary local numbers", () => {
+    expect(inferPastedInternationalPhone("234 704 024 8050", "US")).toBe("+2347040248050")
+    expect(inferPastedInternationalPhone("2347040248050", "NG")).toBe("+2347040248050")
+    expect(inferPastedInternationalPhone("434-343-4343", "US")).toBeUndefined()
+    expect(inferPastedInternationalPhone("2334704024805", "NG")).toBe("+2334704024805")
+  })
+
+  it("reports the detected country when a pasted number is too long", () => {
+    expect(phoneNumberError("+2334704024805")).toBe("This number has too many digits for Ghana.")
+    expect(phoneNumberError("+2342334704024805")).toBe(
+      "This starts with +233 (Ghana), but +234 (Nigeria) is selected.",
+    )
+  })
+
+  it("rejects a typed number that repeats the selected calling code", () => {
+    expect(phoneNumberError("+2342347040248050")).toBe(
+      "The calling code is already selected. Remove it from the number.",
+    )
+    expect(
+      profileSchema.safeParse({
+        fullName: "Ada Lovelace",
+        location: "",
+        jobTitle: "",
+        phone: "+2342347040248050",
+        email: "",
+        socials: [],
+      }).success,
+    ).toBe(false)
   })
 })

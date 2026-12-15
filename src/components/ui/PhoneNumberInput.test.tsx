@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { PhoneNumberInput } from "./PhoneNumberInput"
-import { isAcceptablePhoneNumber } from "@/lib/phoneNumber"
+import { isAcceptablePhoneNumber, phoneNumberError } from "@/lib/phoneNumber"
 
 function EditablePhone() {
   const [value, setValue] = useState("")
@@ -79,6 +79,47 @@ describe("PhoneNumberInput", () => {
     expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
     expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
     expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+  })
+
+  it("detects a calling code pasted without a plus sign", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await user.click(screen.getByRole("textbox"))
+    await user.paste("2347040248050")
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+234")
+    expect(screen.getByRole("textbox")).toHaveValue("704 024 8050")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+2347040248050")
+  })
+
+  it("switches from Nigeria to Ghana even when the pasted Ghana number is too long", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "Nigeria")
+    await user.click(screen.getByRole("textbox"))
+    await user.paste("2334704024805")
+
+    expect(screen.getByRole("combobox", { name: "Country calling code" })).toHaveTextContent("+233")
+    expect(screen.getByTestId("stored")).toHaveTextContent("+2334704024805")
+    expect(phoneNumberError(screen.getByTestId("stored").textContent ?? "")).toBe(
+      "This number has too many digits for Ghana.",
+    )
+  })
+
+  it("does not silently remove a calling code typed into the local field", async () => {
+    const user = userEvent.setup()
+    render(<EditablePhone />)
+
+    await chooseCountry(user, "Nigeria")
+    await user.type(screen.getByRole("textbox"), "2347040248050")
+
+    const stored = screen.getByTestId("stored").textContent ?? ""
+    expect(stored).toBe("+2342347040248050")
+    expect(phoneNumberError(stored)).toBe(
+      "The calling code is already selected. Remove it from the number.",
+    )
   })
 
   it("updates the picker when a saved international number loads", () => {

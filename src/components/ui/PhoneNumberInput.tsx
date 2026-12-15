@@ -9,7 +9,7 @@ import {
   type Country,
 } from "react-phone-number-input"
 import { AsYouType } from "libphonenumber-js"
-import { parseInternationalPhone } from "@/lib/phoneNumber"
+import { inferPastedInternationalPhone, parseInternationalPhone } from "@/lib/phoneNumber"
 import { cn } from "@/utils"
 
 type PhoneNumberInputProps = {
@@ -214,10 +214,13 @@ export function PhoneNumberInput({
         }}
         onPaste={(event: ClipboardEvent<HTMLInputElement>) => {
           const pasted = event.clipboardData.getData("text").trim()
-          if (!pasted.startsWith("+")) return
+          const inferred = pasted.startsWith("+")
+            ? undefined
+            : inferPastedInternationalPhone(pasted, selectedCountry)
+          if (!pasted.startsWith("+") && !inferred) return
           event.preventDefault()
-          const number = parseInternationalPhone(pasted)
-          const detected = countryFromInternational(pasted)
+          const number = inferred ?? parseInternationalPhone(pasted)
+          const detected = countryFromInternational(number ?? pasted)
           if (detected) setCountry(detected)
           setInternationalEntry(!number || !detected)
           onChange(number ?? pasted.replace(/[^+\d]/g, ""))
