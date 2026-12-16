@@ -109,11 +109,11 @@ function renderPage(state: TableState) {
 
   render(
     <ModalProvider>
-      <MemoryRouter initialEntries={["/resumes"]}>
+      <MemoryRouter initialEntries={["/app/resumes"]}>
         <Routes>
-          <Route path="/resumes" element={<ResumesListPage />} />
-          <Route path="/resumes/create" element={<div>Create resume page</div>} />
-          <Route path="/resumes/:resumeId/edit" element={<div>Edit resume page</div>} />
+          <Route path="/app/resumes" element={<ResumesListPage />} />
+          <Route path="/app/resumes/create" element={<div>Create resume page</div>} />
+          <Route path="/app/resumes/:resumeId/edit" element={<div>Edit resume page</div>} />
         </Routes>
       </MemoryRouter>
     </ModalProvider>,

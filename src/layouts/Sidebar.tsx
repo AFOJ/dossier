@@ -28,25 +28,25 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
   {
     label: "Resumes",
     items: [
-      { to: "/resumes", label: "Resumes", icon: File01Icon, end: true },
-      { to: "/resumes/create", label: "Create", icon: FileAddIcon },
-      { to: "/resumes/upload", label: "Upload", icon: FileUploadIcon },
+      { to: "/app/resumes", label: "Resumes", icon: File01Icon, end: true },
+      { to: "/app/resumes/create", label: "Create", icon: FileAddIcon },
+      { to: "/app/resumes/upload", label: "Upload", icon: FileUploadIcon },
     ],
   },
   {
     label: "Cover Letters",
     items: [
-      { to: "/cover-letters", label: "Cover Letters", icon: Mail01Icon, end: true },
-      { to: "/cover-letters/create", label: "Create", icon: MailAdd01Icon },
-      { to: "/cover-letters/upload", label: "Upload", icon: MailUpload01Icon },
+      { to: "/app/cover-letters", label: "Cover Letters", icon: Mail01Icon, end: true },
+      { to: "/app/cover-letters/create", label: "Create", icon: MailAdd01Icon },
+      { to: "/app/cover-letters/upload", label: "Upload", icon: MailUpload01Icon },
     ],
   },
   {
     label: "Workspace",
     items: [
-      { to: "/profile", label: "Profile", icon: UserIcon },
-      { to: "/tags", label: "Tags", icon: Tag01Icon },
-      { to: "/settings", label: "Settings", icon: Settings01Icon },
+      { to: "/app/profile", label: "Profile", icon: UserIcon },
+      { to: "/app/tags", label: "Tags", icon: Tag01Icon },
+      { to: "/app/settings", label: "Settings", icon: Settings01Icon },
     ],
   },
 ]

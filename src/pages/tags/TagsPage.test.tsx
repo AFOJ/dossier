@@ -15,9 +15,9 @@ beforeEach(async () => {
 function renderPage() {
   return render(
     <ModalProvider>
-      <MemoryRouter initialEntries={["/tags"]}>
+      <MemoryRouter initialEntries={["/app/tags"]}>
         <Routes>
-          <Route path="/tags" element={<TagsPage />} />
+          <Route path="/app/tags" element={<TagsPage />} />
         </Routes>
       </MemoryRouter>
     </ModalProvider>,

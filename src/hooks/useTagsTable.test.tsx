@@ -30,7 +30,7 @@ describe("useTagsTable", () => {
   it("paginates, searches, and clamps out-of-range pages", async () => {
     await seedTags(Array.from({ length: 12 }, (_, index) => `Tag ${index}`))
 
-    const { result } = renderHook(() => useTagsTable(), { wrapper: wrapper(["/tags"]) })
+    const { result } = renderHook(() => useTagsTable(), { wrapper: wrapper(["/app/tags"]) })
 
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.pageItems).toHaveLength(10)
@@ -52,7 +52,7 @@ describe("useTagsTable", () => {
   it("tracks selection for the current page", async () => {
     await seedTags(["Alpha", "Beta"])
 
-    const { result } = renderHook(() => useTagsTable(), { wrapper: wrapper(["/tags"]) })
+    const { result } = renderHook(() => useTagsTable(), { wrapper: wrapper(["/app/tags"]) })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
 
     const [first, second] = result.current.pageItems

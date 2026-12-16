@@ -93,12 +93,12 @@ export function ErrorBoundary(props: Readonly<ErrorBoundaryProps>) {
           </Button>
           <Button
             icon={Home01Icon}
-            render={<a href={props.embedded ? "/resumes" : "/"} />}
+            render={<a href={props.embedded ? "/app/resumes" : "/"} />}
             nativeButton={false}
             intent="secondary"
             onClick={(event) => {
               event.preventDefault()
-              navigate(props.embedded ? "/resumes" : "/")
+              navigate(props.embedded ? "/app/resumes" : "/")
             }}
           >
             {props.embedded ? "Back to resumes" : "Go home"}

@@ -68,7 +68,7 @@ describe("useCreateProfileForm", () => {
       links: [],
     })
 
-    expect(mockNavigate).toHaveBeenCalledWith("/resumes")
+    expect(mockNavigate).toHaveBeenCalledWith("/app/resumes")
   })
 
   it("preserves multiple social links", async () => {
@@ -175,6 +175,6 @@ describe("useCreateProfileForm", () => {
       expect(result.current.formError).toBeUndefined()
     })
 
-    expect(mockNavigate).toHaveBeenCalledWith("/resumes")
+    expect(mockNavigate).toHaveBeenCalledWith("/app/resumes")
   })
 })

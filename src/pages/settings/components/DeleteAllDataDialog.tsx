@@ -19,7 +19,7 @@ export function DeleteAllDataDialog({ close }: Readonly<ModalContentProps<undefi
       await deleteProfile()
       toast.success("All data deleted", "Your profile and documents were removed.")
       close()
-      navigate("/setup")
+      navigate("/app/setup")
     } catch (error) {
       setError("Unable to delete your data. Please try again.")
       toast.error("Failed to delete data", "Please try again.")

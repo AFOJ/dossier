@@ -147,7 +147,7 @@ export function ResumesTable(props: Readonly<ResumesTableProps>) {
                 onExport(resume)
               }}
             />
-            <QuickAction label="Edit" icon={Edit02Icon} to={`/resumes/${resume.id}/edit`} />
+            <QuickAction label="Edit" icon={Edit02Icon} to={`/app/resumes/${resume.id}/edit`} />
             <QuickAction
               label="Duplicate"
               icon={Copy01Icon}

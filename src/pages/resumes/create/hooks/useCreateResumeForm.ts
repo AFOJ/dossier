@@ -800,7 +800,7 @@ export function useCreateResumeForm(
       toast.success("Resume created", `"${data.title}" has been created.`)
       clearHistory()
       releaseUnsavedChangesGuard()
-      navigate("/resumes")
+      navigate("/app/resumes")
     } catch (error) {
       form.setError("root", {
         type: "manual",

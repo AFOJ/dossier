@@ -31,7 +31,7 @@ export function Toolbar(props: Readonly<ToolbarProps>) {
         placeholder="Search cover letters"
         loading={isSearchPending}
       />
-      <ButtonLink intent="secondary" icon={FileAddIcon} to="/cover-letters/create">
+      <ButtonLink intent="secondary" icon={FileAddIcon} to="/app/cover-letters/create">
         New cover letter
       </ButtonLink>
       <Tooltip

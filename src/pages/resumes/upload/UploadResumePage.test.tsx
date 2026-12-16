@@ -34,10 +34,10 @@ function makeFile(name: string, contents: string, type = "application/json"): Fi
 function renderPage() {
   render(
     <ModalProvider>
-      <MemoryRouter initialEntries={["/resumes/upload"]}>
+      <MemoryRouter initialEntries={["/app/resumes/upload"]}>
         <Routes>
-          <Route path="/resumes/upload" element={<UploadResumePage />} />
-          <Route path="/resumes" element={<div>Resumes page</div>} />
+          <Route path="/app/resumes/upload" element={<UploadResumePage />} />
+          <Route path="/app/resumes" element={<div>Resumes page</div>} />
         </Routes>
       </MemoryRouter>
     </ModalProvider>,

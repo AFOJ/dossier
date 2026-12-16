@@ -5,7 +5,7 @@ import { resumesPageLoader } from "@/loaders/initialPageData"
 import { prefetchInitialPageData } from "@/loaders/prefetchInitialPageData"
 import { clearRoutePrefetches } from "@/lib/routePrefetch"
 
-const RESUMES_URL = "http://localhost/resumes"
+const RESUMES_URL = "http://localhost/app/resumes"
 
 beforeEach(async () => {
   clearRoutePrefetches()
@@ -33,15 +33,18 @@ it("leaves unrelated loader URLs to perform their own read", async () => {
 })
 
 it("does not attempt to prefetch data for a code-only route", () => {
-  expect(prefetchInitialPageData(new URL("http://localhost/profile"))).toBeUndefined()
+  expect(prefetchInitialPageData(new URL("http://localhost/app/profile"))).toBeUndefined()
 })
 
-it.each(["/resumes/", "/RESUMES"])("prefetches data for the normalized route %s", async (path) => {
-  const getSettings = vi.spyOn(settingsStore, "getSettings")
-  const url = `http://localhost${path}`
+it.each(["/app/resumes/", "/APP/RESUMES"])(
+  "prefetches data for the normalised route %s",
+  async (path) => {
+    const getSettings = vi.spyOn(settingsStore, "getSettings")
+    const url = `http://localhost${path}`
 
-  await prefetchInitialPageData(new URL(url))
-  await resumesPageLoader({ request: new Request(url) } as never)
+    await prefetchInitialPageData(new URL(url))
+    await resumesPageLoader({ request: new Request(url) } as never)
 
-  expect(getSettings).toHaveBeenCalledOnce()
-})
+    expect(getSettings).toHaveBeenCalledOnce()
+  },
+)

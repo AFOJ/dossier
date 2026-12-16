@@ -126,7 +126,7 @@ it("validates links, preserves them between steps, and saves the full profile", 
       links: [{ label: "Portfolio", url: "https://example.com" }],
     }),
   )
-  expect(navigate).toHaveBeenCalledWith("/resumes")
+  expect(navigate).toHaveBeenCalledWith("/app/resumes")
 })
 
 it("allows blank optional steps, retains entries and keeps focus for a failed-save retry", async () => {
@@ -152,7 +152,7 @@ it("allows blank optional steps, retains entries and keeps focus for a failed-sa
   await user.tab()
   expect(screen.getByRole("button", { name: "Create my profile" })).toHaveFocus()
   await user.keyboard("{Enter}")
-  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/resumes"))
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith("/app/resumes"))
   await waitFor(() =>
     expect(upsertProfile).toHaveBeenCalledWith({
       full_name: "Alex Morgan",
@@ -182,7 +182,7 @@ it.each([true, false])(
       new File(['{"profile":{}}'], "backup.json", { type: "application/json" }),
     )
     expect(importProfile).toHaveBeenCalledWith('{"profile":{}}')
-    if (success) await waitFor(() => expect(navigate).toHaveBeenCalledWith("/profile"))
+    if (success) await waitFor(() => expect(navigate).toHaveBeenCalledWith("/app/profile"))
     else {
       expect(await screen.findByRole("alert")).toHaveTextContent("not a valid Dossier export")
       expect(navigate).not.toHaveBeenCalled()
@@ -270,5 +270,5 @@ it("keeps setup blocked while a backup is read and restored", async () => {
   await act(async () => {
     restore.resolve()
   })
-  expect(navigate).toHaveBeenCalledWith("/profile")
+  expect(navigate).toHaveBeenCalledWith("/app/profile")
 })

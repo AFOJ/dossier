@@ -33,7 +33,7 @@ const protectedRouteLoader = async () => {
   const profile = await getProfile()
 
   if (!profile) {
-    return redirect("/setup")
+    return redirect("/app/setup")
   }
 
   return { profile } satisfies ProtectedRouteData
@@ -49,7 +49,7 @@ const publicOnlyRouteLoader = async () => {
   const profile = await getProfile()
 
   if (profile) {
-    return redirect("/resumes")
+    return redirect("/app/resumes")
   }
 
   return null
@@ -61,7 +61,7 @@ const resumeEditRouteLoader = async ({ params }: { params: { resumeId?: string }
   const resume = await getResume(params.resumeId ?? "")
 
   if (!resume) {
-    return redirect("/resumes")
+    return redirect("/app/resumes")
   }
 
   return { resume }
@@ -71,10 +71,15 @@ const coverLetterEditRouteLoader = async ({ params }: { params: { coverLetterId?
   const coverLetter = await getCoverLetter(params.coverLetterId ?? "")
 
   if (!coverLetter) {
-    return redirect("/cover-letters")
+    return redirect("/app/cover-letters")
   }
 
   return { coverLetter }
+}
+
+const legacyAppRouteLoader = ({ request }: { request: Request }) => {
+  const url = new URL(request.url)
+  return redirect(`/app${url.pathname}${url.search}${url.hash}`)
 }
 
 export function createAppRoutes() {
@@ -110,105 +115,113 @@ export function createAppRoutes() {
         hydrateFallbackElement={<HydrateFallback />}
       />
 
-      <Route
-        element={<PublicOnlyLayout />}
-        loader={publicOnlyRouteLoader}
-        hydrateFallbackElement={<HydrateFallback />}
-      >
-        <Route
-          path="setup"
-          lazy={async () => ({ Component: (await import("@/pages/profile/create")).default })}
-        />
-      </Route>
+      {["setup", "resumes/*", "cover-letters/*", "profile", "tags", "settings"].map((path) => (
+        <Route key={path} path={path} loader={legacyAppRouteLoader} />
+      ))}
 
-      <Route
-        id="protected"
-        element={<ProtectedLayout />}
-        loader={protectedRouteLoader}
-        hydrateFallbackElement={<HydrateFallback />}
-      >
-        <Route element={<Outlet />} errorElement={<ErrorBoundary embedded />}>
-          <Route path="resumes">
+      <Route path="app">
+        <Route index loader={() => redirect("/app/resumes")} />
+
+        <Route
+          element={<PublicOnlyLayout />}
+          loader={publicOnlyRouteLoader}
+          hydrateFallbackElement={<HydrateFallback />}
+        >
+          <Route
+            path="setup"
+            lazy={async () => ({ Component: (await import("@/pages/profile/create")).default })}
+          />
+        </Route>
+
+        <Route
+          id="protected"
+          element={<ProtectedLayout />}
+          loader={protectedRouteLoader}
+          hydrateFallbackElement={<HydrateFallback />}
+        >
+          <Route element={<Outlet />} errorElement={<ErrorBoundary embedded />}>
+            <Route path="resumes">
+              <Route
+                index
+                loader={resumesPageLoader}
+                shouldRevalidate={initialListShouldRevalidate}
+                lazy={async () => ({
+                  Component: withInitialPageData((await import("@/pages/resumes/list")).default),
+                })}
+              />
+              <Route
+                path="create"
+                loader={settingsPageLoader}
+                lazy={async () => ({
+                  Component: withInitialPageData((await import("@/pages/resumes/create")).default),
+                })}
+              />
+              <Route
+                path="upload"
+                lazy={async () => ({ Component: (await import("@/pages/resumes/upload")).default })}
+              />
+              <Route
+                id={resumeEditRouteId}
+                path=":resumeId/edit"
+                loader={resumeEditRouteLoader}
+                lazy={async () => ({ Component: (await import("@/pages/resumes/edit")).default })}
+              />
+            </Route>
+            <Route path="cover-letters">
+              <Route
+                index
+                loader={coverLettersPageLoader}
+                shouldRevalidate={initialListShouldRevalidate}
+                lazy={async () => ({
+                  Component: withInitialPageData(
+                    (await import("@/pages/cover-letters/list")).default,
+                  ),
+                })}
+              />
+              <Route
+                path="create"
+                loader={settingsPageLoader}
+                lazy={async () => ({
+                  Component: withInitialPageData(
+                    (await import("@/pages/cover-letters/create")).default,
+                  ),
+                })}
+              />
+              <Route
+                path="upload"
+                lazy={async () => ({
+                  Component: (await import("@/pages/cover-letters/upload")).default,
+                })}
+              />
+              <Route
+                id="cover-letter-edit"
+                path=":coverLetterId/edit"
+                loader={coverLetterEditRouteLoader}
+                lazy={async () => ({
+                  Component: (await import("@/pages/cover-letters/edit")).default,
+                })}
+              />
+            </Route>
             <Route
-              index
-              loader={resumesPageLoader}
+              path="profile"
+              lazy={async () => ({ Component: (await import("@/pages/profile/view")).default })}
+            />
+            <Route
+              path="tags"
+              loader={tagsPageLoader}
               shouldRevalidate={initialListShouldRevalidate}
               lazy={async () => ({
-                Component: withInitialPageData((await import("@/pages/resumes/list")).default),
+                Component: withInitialPageData((await import("@/pages/tags")).default),
               })}
             />
             <Route
-              path="create"
+              path="settings"
               loader={settingsPageLoader}
               lazy={async () => ({
-                Component: withInitialPageData((await import("@/pages/resumes/create")).default),
-              })}
-            />
-            <Route
-              path="upload"
-              lazy={async () => ({ Component: (await import("@/pages/resumes/upload")).default })}
-            />
-            <Route
-              id={resumeEditRouteId}
-              path=":resumeId/edit"
-              loader={resumeEditRouteLoader}
-              lazy={async () => ({ Component: (await import("@/pages/resumes/edit")).default })}
-            />
-          </Route>
-          <Route path="cover-letters">
-            <Route
-              index
-              loader={coverLettersPageLoader}
-              shouldRevalidate={initialListShouldRevalidate}
-              lazy={async () => ({
-                Component: withInitialPageData(
-                  (await import("@/pages/cover-letters/list")).default,
-                ),
-              })}
-            />
-            <Route
-              path="create"
-              loader={settingsPageLoader}
-              lazy={async () => ({
-                Component: withInitialPageData(
-                  (await import("@/pages/cover-letters/create")).default,
-                ),
-              })}
-            />
-            <Route
-              path="upload"
-              lazy={async () => ({
-                Component: (await import("@/pages/cover-letters/upload")).default,
-              })}
-            />
-            <Route
-              id="cover-letter-edit"
-              path=":coverLetterId/edit"
-              loader={coverLetterEditRouteLoader}
-              lazy={async () => ({
-                Component: (await import("@/pages/cover-letters/edit")).default,
+                Component: withInitialPageData((await import("@/pages/settings")).default),
               })}
             />
           </Route>
-          <Route
-            path="profile"
-            lazy={async () => ({ Component: (await import("@/pages/profile/view")).default })}
-          />
-          <Route
-            path="tags"
-            loader={tagsPageLoader}
-            shouldRevalidate={initialListShouldRevalidate}
-            lazy={async () => ({
-              Component: withInitialPageData((await import("@/pages/tags")).default),
-            })}
-          />
-          <Route
-            path="settings"
-            loader={settingsPageLoader}
-            lazy={async () => ({
-              Component: withInitialPageData((await import("@/pages/settings")).default),
-            })}
-          />
         </Route>
       </Route>
 

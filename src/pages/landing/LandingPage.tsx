@@ -33,7 +33,7 @@ const FEATURES: Feature[] = [
 ]
 export default function LandingPage() {
   const { hasProfile } = useLoaderData<{ hasProfile: boolean }>()
-  const ctaTarget = hasProfile ? "/resumes" : "/setup"
+  const ctaTarget = "/app"
   const ctaLabel = hasProfile ? "Open the app" : "Get started"
 
   return (

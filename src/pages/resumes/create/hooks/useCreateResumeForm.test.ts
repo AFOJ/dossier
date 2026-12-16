@@ -296,7 +296,7 @@ describe("useCreateResumeForm", () => {
       "Resume created",
       '"My Resume" has been created.',
     )
-    expect(mockNavigate).toHaveBeenCalledWith("/resumes")
+    expect(mockNavigate).toHaveBeenCalledWith("/app/resumes")
   })
 
   it("never persists the _key identity fields", async () => {

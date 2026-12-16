@@ -53,16 +53,16 @@ function renderPage() {
   const router = createMemoryRouter(
     [
       {
-        path: "/profile",
+        path: "/app/profile",
         element: (
           <ModalProvider>
             <ProfilePage />
           </ModalProvider>
         ),
       },
-      { path: "/setup", element: <div>Setup page</div> },
+      { path: "/app/setup", element: <div>Setup page</div> },
     ],
-    { initialEntries: ["/profile"] },
+    { initialEntries: ["/app/profile"] },
   )
 
   return render(<RouterProvider router={router} />)

@@ -95,7 +95,7 @@ export default function UploadResumePage() {
     } else {
       toast.success("Resumes imported", summarizeCounts(counts))
     }
-    navigate("/resumes")
+    navigate("/app/resumes")
   }
 
   const handleBatchParsed = async (items: BatchParsedItem[]) => {

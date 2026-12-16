@@ -58,7 +58,7 @@ export function useEditCoverLetterForm(letter: CoverLetter, profile: Profile) {
       form.reset(form.getValues())
       toast.success("Cover letter saved", `"${data.title}" has been saved.`)
       releaseUnsavedChangesGuard()
-      navigate("/cover-letters")
+      navigate("/app/cover-letters")
     } catch (error) {
       form.setError("root", {
         type: "manual",

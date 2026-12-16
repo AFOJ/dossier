@@ -207,7 +207,7 @@ describe("useEditResumeForm", () => {
       { expectedUpdatedAt: expect.any(Date) },
     )
     expect(mockToast.success).toHaveBeenCalled()
-    expect(mockNavigate).toHaveBeenCalledWith("/resumes")
+    expect(mockNavigate).toHaveBeenCalledWith("/app/resumes")
 
     // After a successful save the form is pristine again.
     expect(result.current.isDirty).toBe(false)

@@ -56,7 +56,7 @@ function renderPage() {
         children: [
           {
             id: "settings",
-            path: "/settings",
+            path: "/app/settings",
             element: (
               <ModalProvider>
                 <SettingsPage />
@@ -65,9 +65,9 @@ function renderPage() {
           },
         ],
       },
-      { path: "/resumes", element: <div>Resumes list</div> },
+      { path: "/app/resumes", element: <div>Resumes list</div> },
     ],
-    { initialEntries: ["/settings"] },
+    { initialEntries: ["/app/settings"] },
   )
 
   return render(<RouterProvider router={router} />)

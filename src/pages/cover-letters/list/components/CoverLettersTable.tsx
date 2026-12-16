@@ -150,7 +150,11 @@ export function CoverLettersTable(props: Readonly<CoverLettersTableProps>) {
                 onExport(letter)
               }}
             />
-            <QuickAction label="Edit" icon={Edit02Icon} to={`/cover-letters/${letter.id}/edit`} />
+            <QuickAction
+              label="Edit"
+              icon={Edit02Icon}
+              to={`/app/cover-letters/${letter.id}/edit`}
+            />
             <QuickAction
               label="Duplicate"
               icon={Copy01Icon}
