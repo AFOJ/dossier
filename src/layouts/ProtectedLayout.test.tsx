@@ -51,7 +51,7 @@ it.each(["render", "loader"])(
       })
     const user = userEvent.setup()
     const router = createMemoryRouter(createAppRoutes(), {
-      initialEntries: ["/resumes/resume-1/edit"],
+      initialEntries: ["/app/resumes/resume-1/edit"],
     })
     render(<RouterProvider router={router} />)
     expect(

@@ -193,7 +193,7 @@ export function useCreateCoverLetterForm(
       // by then rather than released by a bypass flag that unwinds too early.
       releaseUnsavedChangesGuard()
       toast.success("Cover letter created", `"${data.title}" has been created.`)
-      navigate("/cover-letters")
+      navigate("/app/cover-letters")
     } catch (error) {
       form.setError("root", {
         type: "manual",

@@ -39,6 +39,8 @@ You should now be able to view the app in your browser.
 
 PDF rendering is handled by a separate service, [dossier-server](https://github.com/AFOJ/dossier-server).
 
+The landing page is at `/`, and the document workspace starts at `/app`. Existing links to the old workspace paths redirect to their `/app` equivalents.
+
 ### Testing
 
 Tests live alongside the source files and end in `.test.ts` or `.test.tsx`.

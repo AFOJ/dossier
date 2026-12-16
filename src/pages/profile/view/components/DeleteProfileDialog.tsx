@@ -23,7 +23,7 @@ export function DeleteProfileDialog({ close }: Readonly<ModalContentProps<undefi
       // this redirect into a discard prompt: staying would leave the user on a
       // form for data that no longer exists.
       releaseUnsavedChangesGuard()
-      navigate("/setup")
+      navigate("/app/setup")
     } catch (error) {
       setError("Unable to delete your profile. Please try again.")
       toast.error("Failed to delete profile", "Please try again.")

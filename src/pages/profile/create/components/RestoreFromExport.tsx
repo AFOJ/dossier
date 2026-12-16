@@ -35,7 +35,7 @@ export function RestoreFromExport({
     try {
       await importProfile(await file.text())
       toast.success("Data imported", "Your profile and documents have been restored.")
-      navigate("/profile")
+      navigate("/app/profile")
     } catch (error) {
       setError("This file is not a valid Dossier export. Please check the file and try again.")
       console.error("Failed to import data:", error)

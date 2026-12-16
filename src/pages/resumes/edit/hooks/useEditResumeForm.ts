@@ -85,7 +85,7 @@ export function useEditResumeForm(resume: Resume, profile: Profile) {
       clearHistory()
       toast.success("Resume saved", `"${data.title}" has been saved.`)
       releaseUnsavedChangesGuard()
-      navigate("/resumes")
+      navigate("/app/resumes")
     } catch (error) {
       if (error instanceof ResumeConflictError) {
         setHasSaveConflict(true)

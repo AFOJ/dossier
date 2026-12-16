@@ -31,7 +31,7 @@ export function Toolbar(props: Readonly<ToolbarProps>) {
         placeholder="Search resumes"
         loading={isSearchPending}
       />
-      <ButtonLink intent="secondary" icon={FileAddIcon} to="/resumes/create">
+      <ButtonLink intent="secondary" icon={FileAddIcon} to="/app/resumes/create">
         New resume
       </ButtonLink>
       <Tooltip

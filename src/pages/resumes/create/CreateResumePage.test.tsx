@@ -63,17 +63,17 @@ function renderPage() {
   const router = createMemoryRouter(
     [
       {
-        path: "/resumes/create",
+        path: "/app/resumes/create",
         element: (
           <ModalProvider>
             <CreateResumePage />
-            <Link to="/resumes">Leave</Link>
+            <Link to="/app/resumes">Leave</Link>
           </ModalProvider>
         ),
       },
-      { path: "/resumes", element: <div>Resumes list</div> },
+      { path: "/app/resumes", element: <div>Resumes list</div> },
     ],
-    { initialEntries: ["/resumes/create"] },
+    { initialEntries: ["/app/resumes/create"] },
   )
 
   return render(<RouterProvider router={router} />)

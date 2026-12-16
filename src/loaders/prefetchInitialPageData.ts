@@ -46,12 +46,12 @@ async function loadTagsPage(): Promise<InitialPageData> {
 }
 
 const initialPageLoaders: Record<string, (url: URL) => Promise<InitialPageData>> = {
-  "/resumes": loadResumesPage,
-  "/cover-letters": loadCoverLettersPage,
-  "/tags": () => loadTagsPage(),
-  "/settings": () => loadSettingsPage(),
-  "/resumes/create": () => loadSettingsPage(),
-  "/cover-letters/create": () => loadSettingsPage(),
+  "/app/resumes": loadResumesPage,
+  "/app/cover-letters": loadCoverLettersPage,
+  "/app/tags": () => loadTagsPage(),
+  "/app/settings": () => loadSettingsPage(),
+  "/app/resumes/create": () => loadSettingsPage(),
+  "/app/cover-letters/create": () => loadSettingsPage(),
 }
 
 export function loadInitialPageData(url: URL): Promise<InitialPageData> {

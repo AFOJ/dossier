@@ -22,7 +22,7 @@ export function ResumeCompatibilityNotice({ resume, unsupported }: Readonly<Prop
       </Subheading>
       <div className="flex flex-wrap gap-3">
         <Button onClick={() => navigate(0)}>Refresh page</Button>
-        <Button intent="secondary" onClick={() => navigate("/resumes")}>
+        <Button intent="secondary" onClick={() => navigate("/app/resumes")}>
           Back to resumes
         </Button>
         <Button

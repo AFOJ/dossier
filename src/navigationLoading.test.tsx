@@ -114,7 +114,7 @@ afterEach(() => {
 })
 
 async function startAtProfile() {
-  const router = createMemoryRouter(createAppRoutes(), { initialEntries: ["/profile"] })
+  const router = createMemoryRouter(createAppRoutes(), { initialEntries: ["/app/profile"] })
   render(<RouterProvider router={router} />)
   await screen.findByRole("heading", { name: "Profile page" })
   return router
@@ -124,12 +124,12 @@ it("keeps the current page until each destination has data, then commits without
   const router = await startAtProfile()
   const storedSettings = await settingsStore.getSettings()
   const destinations = [
-    ["/resumes?query=Engineer&page=2&perPage=2", "Resumes page"],
-    ["/cover-letters?query=Engineer", "Letters page"],
-    ["/tags", "Tags page"],
-    ["/settings", "Settings page"],
-    ["/resumes/create", "Create resume"],
-    ["/cover-letters/create", "Create letter"],
+    ["/app/resumes?query=Engineer&page=2&perPage=2", "Resumes page"],
+    ["/app/cover-letters?query=Engineer", "Letters page"],
+    ["/app/tags", "Tags page"],
+    ["/app/settings", "Settings page"],
+    ["/app/resumes/create", "Create resume"],
+    ["/app/cover-letters/create", "Create letter"],
   ]
   for (const [path, page] of destinations) {
     let finishRead!: (value: settingsStore.Settings) => void
@@ -160,7 +160,7 @@ it("keeps the current page until each destination has data, then commits without
     }
     read.mockRestore()
     await act(async () => {
-      await router.navigate("/profile")
+      await router.navigate("/app/profile")
     })
     await screen.findByRole("heading", { name: "Profile page" })
   }
@@ -169,7 +169,7 @@ it("keeps the current page until each destination has data, then commits without
 it("continues reacting to writes and reads fresh data on later visits", async () => {
   const router = await startAtProfile()
   await act(async () => {
-    await router.navigate("/resumes")
+    await router.navigate("/app/resumes")
   })
   await screen.findByRole("heading", { name: "Resumes page" })
   await act(async () => {
@@ -181,12 +181,12 @@ it("continues reacting to writes and reads fresh data on later visits", async ()
   expect(await screen.findByText("Updated while viewing")).toBeInTheDocument()
   expect(await screen.findByText("Updated setting")).toBeInTheDocument()
   await act(async () => {
-    await router.navigate("/profile")
+    await router.navigate("/app/profile")
   })
   await db.resumes.update("resume-0", { title: "Updated while away" })
   commits.length = 0
   await act(async () => {
-    await router.navigate("/resumes")
+    await router.navigate("/app/resumes")
   })
   await screen.findByRole("heading", { name: "Resumes page" })
   expect(commits.find((commit) => commit.page === "Resumes page")?.items).toContain(

@@ -113,7 +113,7 @@ export default function UploadCoverLetterPage() {
     } else {
       toast.success("Cover letters imported", summarizeCounts(counts))
     }
-    navigate("/cover-letters")
+    navigate("/app/cover-letters")
   }
 
   const handleBatchParsed = async (items: BatchParsedItem[]) => {

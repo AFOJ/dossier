@@ -91,20 +91,20 @@ function renderPage(resume: Resume = makeResume()) {
         children: [
           {
             id: "resume-edit",
-            path: "/resumes/:resumeId/edit",
+            path: "/app/resumes/:resumeId/edit",
             loader: () => ({ resume }),
             element: (
               <ModalProvider>
                 <EditResumePage />
-                <Link to="/resumes">Leave</Link>
+                <Link to="/app/resumes">Leave</Link>
               </ModalProvider>
             ),
           },
         ],
       },
-      { path: "/resumes", element: <div>Resumes list</div> },
+      { path: "/app/resumes", element: <div>Resumes list</div> },
     ],
-    { initialEntries: ["/resumes/resume-1/edit"] },
+    { initialEntries: ["/app/resumes/resume-1/edit"] },
   )
 
   return render(<RouterProvider router={router} />)

@@ -36,7 +36,7 @@ export function useCreateProfileForm(defaultValues?: Partial<ProfileFormData>) {
         role: data.jobTitle || null,
       })
 
-      navigate("/resumes")
+      navigate("/app/resumes")
     } catch (error) {
       form.setError("root", {
         type: "manual",
