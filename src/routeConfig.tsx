@@ -1,6 +1,7 @@
 import type { ComponentType } from "react"
 import { createRoutesFromElements, Route, redirect, Outlet, useLoaderData } from "react-router-dom"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { LegacyAppRedirect } from "@/components/LegacyAppRedirect"
 import { ModalProvider } from "@/components/modal"
 import { Toaster } from "@/components/toast"
 import { getProfile } from "@/db/profile"
@@ -77,11 +78,6 @@ const coverLetterEditRouteLoader = async ({ params }: { params: { coverLetterId?
   return { coverLetter }
 }
 
-const legacyAppRouteLoader = ({ request }: { request: Request }) => {
-  const url = new URL(request.url)
-  return redirect(`/app${url.pathname}${url.search}${url.hash}`)
-}
-
 export function createAppRoutes() {
   const PublicOnlyLayout = () => <Outlet />
 
@@ -116,7 +112,7 @@ export function createAppRoutes() {
       />
 
       {["setup", "resumes/*", "cover-letters/*", "profile", "tags", "settings"].map((path) => (
-        <Route key={path} path={path} loader={legacyAppRouteLoader} />
+        <Route key={path} path={path} element={<LegacyAppRedirect />} />
       ))}
 
       <Route path="app">

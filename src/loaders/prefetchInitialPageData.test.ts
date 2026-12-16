@@ -18,6 +18,7 @@ it("lets the matching loader reuse prefetched resume data once", async () => {
   const url = new URL(RESUMES_URL)
 
   await prefetchInitialPageData(url)
+  expect(getSettings).toHaveBeenCalledOnce()
   await resumesPageLoader({ request: new Request(RESUMES_URL) } as never)
 
   expect(getSettings).toHaveBeenCalledOnce()
@@ -43,6 +44,7 @@ it.each(["/app/resumes/", "/APP/RESUMES"])(
     const url = `http://localhost${path}`
 
     await prefetchInitialPageData(new URL(url))
+    expect(getSettings).toHaveBeenCalledOnce()
     await resumesPageLoader({ request: new Request(url) } as never)
 
     expect(getSettings).toHaveBeenCalledOnce()

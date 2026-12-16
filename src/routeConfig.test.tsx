@@ -1,4 +1,5 @@
-import { matchRoutes } from "react-router-dom"
+import { render, waitFor } from "@testing-library/react"
+import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router-dom"
 import { describe, expect, it } from "vitest"
 import { createAppRoutes } from "@/routeConfig"
 
@@ -13,18 +14,23 @@ describe("legacy app URLs", () => {
     ["/settings", "/app/settings"],
   ])("redirects %s to %s", async (oldPath, newPath) => {
     const url = new URL(oldPath, "http://localhost")
-    const match = matchRoutes(createAppRoutes(), url.pathname)?.at(-1)
-    const loader = match?.route.loader
+    const alias = matchRoutes(createAppRoutes(), url.pathname)?.at(-1)?.route
+    expect(alias?.element).toBeTruthy()
 
-    expect(typeof loader).toBe("function")
-    if (typeof loader !== "function") throw new Error(`Missing redirect for ${oldPath}`)
-    const response = await loader({
-      request: new Request(url),
-      params: match?.params ?? {},
-    } as never)
+    const router = createMemoryRouter(
+      [
+        { path: alias?.path, element: alias?.element },
+        { path: "/app/*", element: <div>App</div> },
+      ],
+      { initialEntries: [oldPath] },
+    )
+    render(<RouterProvider router={router} />)
 
-    expect(response).toBeInstanceOf(Response)
-    expect((response as Response).headers.get("Location")).toBe(newPath)
+    const expected = new URL(newPath, "http://localhost")
+    await waitFor(() => expect(router.state.location.pathname).toBe(expected.pathname))
+    expect(router.state.location.search).toBe(expected.search)
+    expect(router.state.location.hash).toBe(expected.hash)
+    router.dispose()
   })
 
   it("keeps the landing page outside the app", () => {
