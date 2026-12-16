@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0](https://github.com/AFOJ/dossier/compare/dossier-v1.10.0...dossier-v2.0.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* move workspace routes under `/app` with legacy redirects ([#62](https://github.com/AFOJ/dossier/issues/62))
+* make document dates consistent ([#59](https://github.com/AFOJ/dossier/issues/59))
+
+### Features
+
+* move workspace routes under `/app` with legacy redirects ([#62](https://github.com/AFOJ/dossier/issues/62)) ([9b524e2](https://github.com/AFOJ/dossier/commit/9b524e21060cda03d74f03e82613486c350eaf06))
+
+
+### Bug Fixes
+
+* make document dates consistent ([#59](https://github.com/AFOJ/dossier/issues/59)) ([41c0894](https://github.com/AFOJ/dossier/commit/41c08946c0f7361b2e0e789cdb671ebdc5a3767d))
+* standardise phone number entry process ([#61](https://github.com/AFOJ/dossier/issues/61)) ([112cae4](https://github.com/AFOJ/dossier/commit/112cae4a35ebd74fd585cf70d22b7293c244f99c))
+
 ## [1.10.0](https://github.com/AFOJ/dossier/compare/dossier-v1.9.0...dossier-v1.10.0) (2026-11-17)
 
 
